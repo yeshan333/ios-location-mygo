@@ -134,6 +134,426 @@ func (msgs Messages) PostalSelected(code string) string {
 	return Catalog.Format(msgs.locale, "postalSelected", map[string]any{"code": code})
 }
 
+// AddressLookup says "Find Address"
+// in the language the app shows.
+func AddressLookup() string { return In(i18n.Locale()).AddressLookup() }
+
+// AddressLookup says "Find Address"
+// in the language of msgs.
+func (msgs Messages) AddressLookup() string {
+	return Catalog.Format(msgs.locale, "addressLookup", nil)
+}
+
+// AddressLocked says "Locked Address"
+// in the language the app shows.
+func AddressLocked() string { return In(i18n.Locale()).AddressLocked() }
+
+// AddressLocked says "Locked Address"
+// in the language of msgs.
+func (msgs Messages) AddressLocked() string {
+	return Catalog.Format(msgs.locale, "addressLocked", nil)
+}
+
+// AddressPrivacy says "Sends this point to the geocoder using your proxy and backup settings."
+// in the language the app shows.
+func AddressPrivacy() string { return In(i18n.Locale()).AddressPrivacy() }
+
+// AddressPrivacy says "Sends this point to the geocoder using your proxy and backup settings."
+// in the language of msgs.
+func (msgs Messages) AddressPrivacy() string {
+	return Catalog.Format(msgs.locale, "addressPrivacy", nil)
+}
+
+// AddressTitle says "Selected Address"
+// in the language the app shows.
+func AddressTitle() string { return In(i18n.Locale()).AddressTitle() }
+
+// AddressTitle says "Selected Address"
+// in the language of msgs.
+func (msgs Messages) AddressTitle() string {
+	return Catalog.Format(msgs.locale, "addressTitle", nil)
+}
+
+// AddressLockedTitle says "Locked Location Address"
+// in the language the app shows.
+func AddressLockedTitle() string { return In(i18n.Locale()).AddressLockedTitle() }
+
+// AddressLockedTitle says "Locked Location Address"
+// in the language of msgs.
+func (msgs Messages) AddressLockedTitle() string {
+	return Catalog.Format(msgs.locale, "addressLockedTitle", nil)
+}
+
+// AddressWait says "Finding a nearby address…"
+// in the language the app shows.
+func AddressWait() string { return In(i18n.Locale()).AddressWait() }
+
+// AddressWait says "Finding a nearby address…"
+// in the language of msgs.
+func (msgs Messages) AddressWait() string {
+	return Catalog.Format(msgs.locale, "addressWait", nil)
+}
+
+// AddressEmpty says "No address found. Zoom in and select a building or fill in the fields manually."
+// in the language the app shows.
+func AddressEmpty() string { return In(i18n.Locale()).AddressEmpty() }
+
+// AddressEmpty says "No address found. Zoom in and select a building or fill in the fields manually."
+// in the language of msgs.
+func (msgs Messages) AddressEmpty() string {
+	return Catalog.Format(msgs.locale, "addressEmpty", nil)
+}
+
+// AddressDistance says "About {meters} m from the pin"
+// in the language the app shows.
+func AddressDistance(meters string) string { return In(i18n.Locale()).AddressDistance(meters) }
+
+// AddressDistance says "About {meters} m from the pin"
+// in the language of msgs.
+func (msgs Messages) AddressDistance(meters string) string {
+	return Catalog.Format(msgs.locale, "addressDistance", map[string]any{"meters": meters})
+}
+
+// AddressMissing says "No house number. Zoom in and select a building or enter it here."
+// in the language the app shows.
+func AddressMissing() string { return In(i18n.Locale()).AddressMissing() }
+
+// AddressMissing says "No house number. Zoom in and select a building or enter it here."
+// in the language of msgs.
+func (msgs Messages) AddressMissing() string {
+	return Catalog.Format(msgs.locale, "addressMissing", nil)
+}
+
+// AddressCheck says "The map may show a nearby building. For billing, check the address on file with your card issuer."
+// in the language the app shows.
+func AddressCheck() string { return In(i18n.Locale()).AddressCheck() }
+
+// AddressCheck says "The map may show a nearby building. For billing, check the address on file with your card issuer."
+// in the language of msgs.
+func (msgs Messages) AddressCheck() string {
+	return Catalog.Format(msgs.locale, "addressCheck", nil)
+}
+
+// BillingOpen says "My Billing Address"
+// in the language the app shows.
+func BillingOpen() string { return In(i18n.Locale()).BillingOpen() }
+
+// BillingOpen says "My Billing Address"
+// in the language of msgs.
+func (msgs Messages) BillingOpen() string {
+	return Catalog.Format(msgs.locale, "billingOpen", nil)
+}
+
+// BillingTitle says "Apple Billing Address"
+// in the language the app shows.
+func BillingTitle() string { return In(i18n.Locale()).BillingTitle() }
+
+// BillingTitle says "Apple Billing Address"
+// in the language of msgs.
+func (msgs Messages) BillingTitle() string {
+	return Catalog.Format(msgs.locale, "billingTitle", nil)
+}
+
+// BillingLocal says "Local form · No map lookup"
+// in the language the app shows.
+func BillingLocal() string { return In(i18n.Locale()).BillingLocal() }
+
+// BillingLocal says "Local form · No map lookup"
+// in the language of msgs.
+func (msgs Messages) BillingLocal() string {
+	return Catalog.Format(msgs.locale, "billingLocal", nil)
+}
+
+// BillingSave says "Save to Keychain"
+// in the language the app shows.
+func BillingSave() string { return In(i18n.Locale()).BillingSave() }
+
+// BillingSave says "Save to Keychain"
+// in the language of msgs.
+func (msgs Messages) BillingSave() string {
+	return Catalog.Format(msgs.locale, "billingSave", nil)
+}
+
+// BillingConfirm says "Confirm Save"
+// in the language the app shows.
+func BillingConfirm() string { return In(i18n.Locale()).BillingConfirm() }
+
+// BillingConfirm says "Confirm Save"
+// in the language of msgs.
+func (msgs Messages) BillingConfirm() string {
+	return Catalog.Format(msgs.locale, "billingConfirm", nil)
+}
+
+// BillingRemove says "Remove"
+// in the language the app shows.
+func BillingRemove() string { return In(i18n.Locale()).BillingRemove() }
+
+// BillingRemove says "Remove"
+// in the language of msgs.
+func (msgs Messages) BillingRemove() string {
+	return Catalog.Format(msgs.locale, "billingRemove", nil)
+}
+
+// BillingConfirmRemove says "Confirm Removal"
+// in the language the app shows.
+func BillingConfirmRemove() string { return In(i18n.Locale()).BillingConfirmRemove() }
+
+// BillingConfirmRemove says "Confirm Removal"
+// in the language of msgs.
+func (msgs Messages) BillingConfirmRemove() string {
+	return Catalog.Format(msgs.locale, "billingConfirmRemove", nil)
+}
+
+// BillingReplace says "Replace Saved Address"
+// in the language the app shows.
+func BillingReplace() string { return In(i18n.Locale()).BillingReplace() }
+
+// BillingReplace says "Replace Saved Address"
+// in the language of msgs.
+func (msgs Messages) BillingReplace() string {
+	return Catalog.Format(msgs.locale, "billingReplace", nil)
+}
+
+// BillingSaved says "Saved in Keychain"
+// in the language the app shows.
+func BillingSaved() string { return In(i18n.Locale()).BillingSaved() }
+
+// BillingSaved says "Saved in Keychain"
+// in the language of msgs.
+func (msgs Messages) BillingSaved() string {
+	return Catalog.Format(msgs.locale, "billingSaved", nil)
+}
+
+// BillingRemoved says "Saved address removed"
+// in the language the app shows.
+func BillingRemoved() string { return In(i18n.Locale()).BillingRemoved() }
+
+// BillingRemoved says "Saved address removed"
+// in the language of msgs.
+func (msgs Messages) BillingRemoved() string {
+	return Catalog.Format(msgs.locale, "billingRemoved", nil)
+}
+
+// BillingReadError says "Saved address unavailable. You can still enter and copy fields."
+// in the language the app shows.
+func BillingReadError() string { return In(i18n.Locale()).BillingReadError() }
+
+// BillingReadError says "Saved address unavailable. You can still enter and copy fields."
+// in the language of msgs.
+func (msgs Messages) BillingReadError() string {
+	return Catalog.Format(msgs.locale, "billingReadError", nil)
+}
+
+// BillingWriteError says "Keychain operation failed. The saved entry is unchanged."
+// in the language the app shows.
+func BillingWriteError() string { return In(i18n.Locale()).BillingWriteError() }
+
+// BillingWriteError says "Keychain operation failed. The saved entry is unchanged."
+// in the language of msgs.
+func (msgs Messages) BillingWriteError() string {
+	return Catalog.Format(msgs.locale, "billingWriteError", nil)
+}
+
+// BillingLocalHint says "Only confirmed saves go to Keychain. Unsaved edits are cleared on close."
+// in the language the app shows.
+func BillingLocalHint() string { return In(i18n.Locale()).BillingLocalHint() }
+
+// BillingLocalHint says "Only confirmed saves go to Keychain. Unsaved edits are cleared on close."
+// in the language of msgs.
+func (msgs Messages) BillingLocalHint() string {
+	return Catalog.Format(msgs.locale, "billingLocalHint", nil)
+}
+
+// BillingVerify says "For Apple payments, use the billing address on file with your card issuer."
+// in the language the app shows.
+func BillingVerify() string { return In(i18n.Locale()).BillingVerify() }
+
+// BillingVerify says "For Apple payments, use the billing address on file with your card issuer."
+// in the language of msgs.
+func (msgs Messages) BillingVerify() string {
+	return Catalog.Format(msgs.locale, "billingVerify", nil)
+}
+
+// BillingHelp says "Apple instructions ↗"
+// in the language the app shows.
+func BillingHelp() string { return In(i18n.Locale()).BillingHelp() }
+
+// BillingHelp says "Apple instructions ↗"
+// in the language of msgs.
+func (msgs Messages) BillingHelp() string {
+	return Catalog.Format(msgs.locale, "billingHelp", nil)
+}
+
+// AddressStreet says "Street address"
+// in the language the app shows.
+func AddressStreet() string { return In(i18n.Locale()).AddressStreet() }
+
+// AddressStreet says "Street address"
+// in the language of msgs.
+func (msgs Messages) AddressStreet() string {
+	return Catalog.Format(msgs.locale, "addressStreet", nil)
+}
+
+// AddressStreetHint says "Number and street"
+// in the language the app shows.
+func AddressStreetHint() string { return In(i18n.Locale()).AddressStreetHint() }
+
+// AddressStreetHint says "Number and street"
+// in the language of msgs.
+func (msgs Messages) AddressStreetHint() string {
+	return Catalog.Format(msgs.locale, "addressStreetHint", nil)
+}
+
+// AddressUnit says "Address line 2"
+// in the language the app shows.
+func AddressUnit() string { return In(i18n.Locale()).AddressUnit() }
+
+// AddressUnit says "Address line 2"
+// in the language of msgs.
+func (msgs Messages) AddressUnit() string {
+	return Catalog.Format(msgs.locale, "addressUnit", nil)
+}
+
+// AddressUnitHint says "Apt, suite or floor (optional)"
+// in the language the app shows.
+func AddressUnitHint() string { return In(i18n.Locale()).AddressUnitHint() }
+
+// AddressUnitHint says "Apt, suite or floor (optional)"
+// in the language of msgs.
+func (msgs Messages) AddressUnitHint() string {
+	return Catalog.Format(msgs.locale, "addressUnitHint", nil)
+}
+
+// AddressCity says "City"
+// in the language the app shows.
+func AddressCity() string { return In(i18n.Locale()).AddressCity() }
+
+// AddressCity says "City"
+// in the language of msgs.
+func (msgs Messages) AddressCity() string {
+	return Catalog.Format(msgs.locale, "addressCity", nil)
+}
+
+// AddressState says "State / Province"
+// in the language the app shows.
+func AddressState() string { return In(i18n.Locale()).AddressState() }
+
+// AddressState says "State / Province"
+// in the language of msgs.
+func (msgs Messages) AddressState() string {
+	return Catalog.Format(msgs.locale, "addressState", nil)
+}
+
+// AddressAbbr says "State code"
+// in the language the app shows.
+func AddressAbbr() string { return In(i18n.Locale()).AddressAbbr() }
+
+// AddressAbbr says "State code"
+// in the language of msgs.
+func (msgs Messages) AddressAbbr() string {
+	return Catalog.Format(msgs.locale, "addressAbbr", nil)
+}
+
+// AddressPostal says "ZIP / Postal code"
+// in the language the app shows.
+func AddressPostal() string { return In(i18n.Locale()).AddressPostal() }
+
+// AddressPostal says "ZIP / Postal code"
+// in the language of msgs.
+func (msgs Messages) AddressPostal() string {
+	return Catalog.Format(msgs.locale, "addressPostal", nil)
+}
+
+// AddressCountry says "Country / Region"
+// in the language the app shows.
+func AddressCountry() string { return In(i18n.Locale()).AddressCountry() }
+
+// AddressCountry says "Country / Region"
+// in the language of msgs.
+func (msgs Messages) AddressCountry() string {
+	return Catalog.Format(msgs.locale, "addressCountry", nil)
+}
+
+// AddressFill says "Add details"
+// in the language the app shows.
+func AddressFill() string { return In(i18n.Locale()).AddressFill() }
+
+// AddressFill says "Add details"
+// in the language of msgs.
+func (msgs Messages) AddressFill() string {
+	return Catalog.Format(msgs.locale, "addressFill", nil)
+}
+
+// AddressManual says "Open My Billing Address"
+// in the language the app shows.
+func AddressManual() string { return In(i18n.Locale()).AddressManual() }
+
+// AddressManual says "Open My Billing Address"
+// in the language of msgs.
+func (msgs Messages) AddressManual() string {
+	return Catalog.Format(msgs.locale, "addressManual", nil)
+}
+
+// AddressCopy says "Copy {field}"
+// in the language the app shows.
+func AddressCopy(field string) string { return In(i18n.Locale()).AddressCopy(field) }
+
+// AddressCopy says "Copy {field}"
+// in the language of msgs.
+func (msgs Messages) AddressCopy(field string) string {
+	return Catalog.Format(msgs.locale, "addressCopy", map[string]any{"field": field})
+}
+
+// AddressCopyAll says "Copy Address"
+// in the language the app shows.
+func AddressCopyAll() string { return In(i18n.Locale()).AddressCopyAll() }
+
+// AddressCopyAll says "Copy Address"
+// in the language of msgs.
+func (msgs Messages) AddressCopyAll() string {
+	return Catalog.Format(msgs.locale, "addressCopyAll", nil)
+}
+
+// AddressCopied says "Copied {field}"
+// in the language the app shows.
+func AddressCopied(field string) string { return In(i18n.Locale()).AddressCopied(field) }
+
+// AddressCopied says "Copied {field}"
+// in the language of msgs.
+func (msgs Messages) AddressCopied(field string) string {
+	return Catalog.Format(msgs.locale, "addressCopied", map[string]any{"field": field})
+}
+
+// AddressCopiedAll says "Address copied"
+// in the language the app shows.
+func AddressCopiedAll() string { return In(i18n.Locale()).AddressCopiedAll() }
+
+// AddressCopiedAll says "Address copied"
+// in the language of msgs.
+func (msgs Messages) AddressCopiedAll() string {
+	return Catalog.Format(msgs.locale, "addressCopiedAll", nil)
+}
+
+// AddressCopyError says "Could not copy. Try again."
+// in the language the app shows.
+func AddressCopyError() string { return In(i18n.Locale()).AddressCopyError() }
+
+// AddressCopyError says "Could not copy. Try again."
+// in the language of msgs.
+func (msgs Messages) AddressCopyError() string {
+	return Catalog.Format(msgs.locale, "addressCopyError", nil)
+}
+
+// AddressDone says "Done"
+// in the language the app shows.
+func AddressDone() string { return In(i18n.Locale()).AddressDone() }
+
+// AddressDone says "Done"
+// in the language of msgs.
+func (msgs Messages) AddressDone() string {
+	return Catalog.Format(msgs.locale, "addressDone", nil)
+}
+
 // Searching says "Searching..."
 // in the language the app shows.
 func Searching() string { return In(i18n.Locale()).Searching() }
@@ -234,11 +654,11 @@ func (msgs Messages) ProxyTitle() string {
 	return Catalog.Format(msgs.locale, "proxyTitle", nil)
 }
 
-// ProxyScope says "Applies to search and maps only. Your iPhone connection stays unchanged."
+// ProxyScope says "Applies to search, address lookup and maps. iPhone connections stay unchanged."
 // in the language the app shows.
 func ProxyScope() string { return In(i18n.Locale()).ProxyScope() }
 
-// ProxyScope says "Applies to search and maps only. Your iPhone connection stays unchanged."
+// ProxyScope says "Applies to search, address lookup and maps. iPhone connections stay unchanged."
 // in the language of msgs.
 func (msgs Messages) ProxyScope() string {
 	return Catalog.Format(msgs.locale, "proxyScope", nil)
@@ -954,11 +1374,11 @@ func (msgs Messages) SearchFallback() string {
 	return Catalog.Format(msgs.locale, "searchFallback", nil)
 }
 
-// SearchFallbackHint says "If Nominatim fails or finds nothing, send the query to MapTiler (with a key) and then Photon. Coordinates stay local."
+// SearchFallbackHint says "If Nominatim fails or finds nothing, try MapTiler (with a key), then Photon. Pasted coordinates stay local until you …"
 // in the language the app shows.
 func SearchFallbackHint() string { return In(i18n.Locale()).SearchFallbackHint() }
 
-// SearchFallbackHint says "If Nominatim fails or finds nothing, send the query to MapTiler (with a key) and then Photon. Coordinates stay local."
+// SearchFallbackHint says "If Nominatim fails or finds nothing, try MapTiler (with a key), then Photon. Pasted coordinates stay local until you …"
 // in the language of msgs.
 func (msgs Messages) SearchFallbackHint() string {
 	return Catalog.Format(msgs.locale, "searchFallbackHint", nil)

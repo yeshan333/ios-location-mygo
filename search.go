@@ -13,26 +13,22 @@ import (
 	"unicode"
 )
 
-// Each fallback gets a bounded share of one search. Never forward the query
-// to a public backup when a user has configured a private geocoder.
-func (n *mapNetwork) search(ctx context.Context, q, locale string) ([]SearchResult, error) {
+// Forward and reverse queries use the same time budget, provider order and
+// opt-out. Never send a custom geocoder's query to a public backup by default.
+func geocode[T any](ctx context.Context, n *mapNetwork, fetch func(context.Context, string, string) ([]T, error)) ([]T, error) {
 	settings := n.settings.Load()
 	if settings.Mode == "" {
 		return nil, errInvalidProxy
 	}
-	postal := parsePostalQuery(q)
-	if postal.code != "" {
-		q = postal.code
-	}
 	key := n.mapTilerKey()
 	useTiler := key != "" && n.baseURL == defaultNominatim
 	if settings.SingleSearch || (!useTiler && n.photonURL == "") {
-		return n.nominatim(ctx, q, locale, postal)
+		return fetch(ctx, "Nominatim", "")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
 	primary, stop := context.WithTimeout(ctx, 5*time.Second)
-	items, firstErr := n.nominatim(primary, q, locale, postal)
+	items, firstErr := fetch(primary, "Nominatim", "")
 	stop()
 	if len(items) != 0 || errors.Is(firstErr, errInvalidProxy) {
 		return items, firstErr
@@ -53,11 +49,43 @@ func (n *mapNetwork) search(ctx context.Context, q, locale string) ([]SearchResu
 		if n.settings.Load() != settings {
 			return nil, context.Canceled
 		}
-		endpoint := n.photonURL + "/api/?limit=6&q=" + url.QueryEscape(q)
+		credential := ""
 		if source == "MapTiler" {
 			if n.mapTilerKey() != key {
 				continue
 			}
+			credential = key
+		}
+		attempt, stop := context.WithTimeout(ctx, 3500*time.Millisecond)
+		results, err := fetch(attempt, source, credential)
+		stop()
+		if err == nil {
+			if len(results) != 0 {
+				return results, nil
+			}
+			hadResponse = true
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if hadResponse {
+		return []T{}, nil
+	}
+	return nil, firstErr
+}
+
+func (n *mapNetwork) search(ctx context.Context, q, locale string) ([]SearchResult, error) {
+	postal := parsePostalQuery(q)
+	if postal.code != "" {
+		q = postal.code
+	}
+	return geocode(ctx, n, func(ctx context.Context, source, key string) ([]SearchResult, error) {
+		if source == "Nominatim" {
+			return n.nominatim(ctx, q, locale, postal)
+		}
+		endpoint := n.photonURL + "/api/?limit=6&q=" + url.QueryEscape(q)
+		if source == "MapTiler" {
 			lang := "en"
 			if locale == "zh-Hans" {
 				lang = "zh"
@@ -75,23 +103,8 @@ func (n *mapNetwork) search(ctx context.Context, q, locale string) ([]SearchResu
 				endpoint += "&countrycode=" + postal.country
 			}
 		}
-		attempt, stop := context.WithTimeout(ctx, 3500*time.Millisecond)
-		results, err := n.searchGeoJSON(attempt, endpoint, source, postal)
-		stop()
-		if err == nil {
-			if len(results) != 0 {
-				return results, nil
-			}
-			hadResponse = true
-		}
-	}
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	if hadResponse {
-		return []SearchResult{}, nil
-	}
-	return nil, firstErr
+		return n.searchGeoJSON(ctx, endpoint, source, postal)
+	})
 }
 
 // A fuzzy geocoder can match just the city in "Philadelphia Maud Street".

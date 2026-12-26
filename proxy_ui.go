@@ -44,7 +44,7 @@ func (d *proxyDialog) resetCheck() {
 }
 
 func (a *nativeApp) openProxySettings() {
-	if a.pairOpen || a.proxyDialog != nil {
+	if a.pairOpen || a.proxyDialog != nil || a.addressDialog != nil {
 		return
 	}
 	n := a.svc.network
@@ -255,6 +255,7 @@ func (a *nativeApp) buildKeySettings(c *ui.Context, pal palette, d *proxyDialog)
 		d.keyInput = ""
 		d.open = false
 		a.keyLoadError = nil
+		a.addressCache = nil
 		if a.tiles != nil {
 			a.tiles.reset(true)
 		}

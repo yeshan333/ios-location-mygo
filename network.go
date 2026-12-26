@@ -35,7 +35,7 @@ var (
 	errProxySave    = errors.New("cannot save proxy settings")
 	errBadResponse  = errors.New("invalid geocoder response")
 	errInvalidKey   = errors.New("invalid MapTiler key")
-	errKeychain     = errors.New("MapTiler keychain unavailable")
+	errKeychain     = errors.New("keychain unavailable")
 )
 
 type proxySettings struct {
@@ -101,9 +101,9 @@ type mapNetwork struct {
 	photonURL string
 	osmURL    string
 	key       atomic.Pointer[string]
-	secrets   mapKeyStore
+	secrets   credentialStore
 
-	// Search and user-initiated connection checks share the Nominatim limit.
+	// Search, address lookup and connection checks share the Nominatim limit.
 	mu       sync.Mutex
 	nextCall time.Time
 }

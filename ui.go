@@ -108,6 +108,9 @@ type nativeApp struct {
 	searchCancel  context.CancelFunc
 	searchResults []SearchResult
 	searchErr     error
+	addressDialog *addressDialog
+	addressCache  *cachedAddress
+	billingStore  credentialStore
 	proxyDialog   *proxyDialog
 	copiedUntil   time.Time
 	pendingToast  string
@@ -116,14 +119,15 @@ type nativeApp struct {
 func newNativeApp(svc *SpooferService) *nativeApp {
 	iconBM, _ := ui.DecodeBitmap(appIconPNG)
 	a := &nativeApp{
-		svc:     svc,
-		appIcon: iconBM,
-		wgsLat:  34.0536923,
-		wgsLng:  -118.2427676,
-		zoom:    13.0,
-		layer:   LayerGoogleMaps,
-		state:   svc.GetState(),
-		pairing: svc.GetPairingState(),
+		svc:          svc,
+		billingStore: mygo.Secrets,
+		appIcon:      iconBM,
+		wgsLat:       34.0536923,
+		wgsLng:       -118.2427676,
+		zoom:         13.0,
+		layer:        LayerGoogleMaps,
+		state:        svc.GetState(),
+		pairing:      svc.GetPairingState(),
 	}
 	a.tiles = NewTileManager(svc.network, func() {
 		a.invalidate()
@@ -478,10 +482,10 @@ func (a *nativeApp) view(c *ui.Context) {
 	}
 
 	// Global keyboard shortcuts.
-	if c.Shortcut(ui.Cmd, ui.KeyBackslash) {
+	if a.addressDialog == nil && c.Shortcut(ui.Cmd, ui.KeyBackslash) {
 		a.collapsed = !a.collapsed
 	}
-	if c.Shortcut(ui.Cmd, ui.KeyK) {
+	if a.addressDialog == nil && c.Shortcut(ui.Cmd, ui.KeyK) {
 		a.collapsed = false
 		a.searchHandle.Focus(c)
 	}
@@ -516,6 +520,7 @@ func (a *nativeApp) view(c *ui.Context) {
 		// 7. iOS 27+ Wi-Fi RemotePairing Modal
 		a.buildPairingDialog(c, pal)
 		a.buildProxyDialog(c, pal)
+		a.buildAddressDialog(c, pal)
 	})
 }
 
@@ -1098,6 +1103,8 @@ func (a *nativeApp) buildTelemetryCard(c *ui.Context, pal palette) {
 				a.copyCoords(c)
 			}
 		})
+
+		a.buildAddressLookup(c, pal)
 
 		// Status message & optional error box
 		ui.Text(c, msg).FontSize(11.5).TextColor(pal.muted)

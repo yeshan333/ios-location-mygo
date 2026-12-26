@@ -13,7 +13,7 @@ const (
 	mapTilerAPI     = "https://api.maptiler.com"
 )
 
-type mapKeyStore interface {
+type credentialStore interface {
 	Get(string) ([]byte, error)
 	Set(string, []byte) error
 	Delete(string) error

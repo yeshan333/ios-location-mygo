@@ -64,9 +64,18 @@
 
 邮编查询沿用地点搜索的代理与备用服务设置。应用会核对邮编、结果类型和指定的国家代码，过滤不相符的地址和商户。
 
+## 查地址与填写 Apple 账单
+
+- **从地图查地址**　搜索邮编或地点后，放大地图，点选具体建筑，再点经纬度下方的「查地址」。如果 iPhone 已锁定在另一个位置，也可直接点「查锁定地址」。这两项操作不会改变定位。
+- **从本地填表**　点「我的账单地址」，可以直接填写或读取自己保存的地址。此表单不会向地图服务发送内容，也不会登录或修改 Apple 账户。请按 [Apple 的说明](https://support.apple.com/zh-cn/118429) 核对金融机构留存的账单邮寄地址。
+- **复制到表单**　街道地址、地址第 2 行、城市、州或省、邮编、国家或地区可逐项编辑和复制。美国地址可点州名旁的[两字母缩写](https://pe.usps.com/text/pub28/28apb.htm)单独复制。点「复制整段地址」会自动分行并跳过空项。
+- **留待下次使用**　默认不保存。点「存入钥匙串」并确认后，应用只将这六个字段保存为一条 macOS 钥匙串记录。在「我的账单地址」中可替换或移除，操作均需确认。关闭表单会丢弃未保存的改动，不会清空系统剪贴板。
+
+只有主动查地址时，应用才将选点的 WGS-84 坐标发送给地址查询服务，沿用下方的代理和备用服务设置。请勿向公共服务提交敏感位置。[反查结果](https://nominatim.org/release-docs/latest/api/Reverse/)可能对应附近另一栋楼，窗口会显示数据来源和近似距离。地图缺少门牌号时会提示补充。最近一次成功的原始结果在内存中复用 5 分钟，手工改动不会进入缓存。
+
 ## 地点搜索与代理
 
-点击控制面板顶部的齿轮，或按 `⌘,` 打开「代理设置」。这里的设置只影响地点搜索和地图加载。iPhone 发现、配对和定位连接保持原有方式。
+点击控制面板顶部的齿轮，或按 `⌘,` 打开「代理设置」。这里的设置只影响地点搜索、查地址和地图加载。iPhone 发现、配对和定位连接保持原有方式。
 
 | 模式 | 连接方式 |
 | --- | --- |
@@ -78,12 +87,12 @@
 
 输入经纬度可在本地跳转。地名搜索在按回车后提交给 [Nominatim](https://operations.osmfoundation.org/policies/nominatim/)。超时、出错或无结果时，依次尝试已配置的 MapTiler 和 [Photon](https://github.com/komoot/photon)，总时限 12 秒。结果下方标注来源，请核对街名后再选点。可以在「代理设置」中关闭「启用备用搜索服务」，避免将查询转交给其他服务。请勿在公共服务中输入敏感地址。
 
-Nominatim 搜索和连接测试共用每秒一次的上限。Photon 公共实例仅适合偶尔查询。[OpenStreetMap 公共瓦片](https://operations.osmfoundation.org/policies/tiles/) 仅按可见区域加载，不用于批量下载。高频使用请自建服务，可用以下启动环境变量指定兼容服务的根地址。
+Nominatim 搜索、查地址和连接测试共用每秒一次的上限。Photon 公共实例仅适合偶尔查询。[OpenStreetMap 公共瓦片](https://operations.osmfoundation.org/policies/tiles/) 仅按可见区域加载，不用于批量下载。高频使用请自建服务，可用以下启动环境变量指定兼容服务的根地址。
 
 | 变量 | 请求路径与行为 |
 | --- | --- |
-| `IOS_LOCATION_NOMINATIM_URL` | 请求 `/search` 和 `/status`。自定义主服务默认关闭所有公共备用搜索，即便已配置 MapTiler。 |
-| `IOS_LOCATION_PHOTON_URL` | 普通搜索请求 `/api/`，邮编查询请求 [`/structured`](https://github.com/komoot/photon/blob/master/docs/api-v1.md)。与自定义主服务同时指定时，仅使用该 Photon 作为备选。 |
+| `IOS_LOCATION_NOMINATIM_URL` | 请求 `/search`、`/reverse` 和 `/status`。自定义主服务默认关闭所有公共备用搜索，即便已配置 MapTiler。 |
+| `IOS_LOCATION_PHOTON_URL` | 普通搜索请求 `/api/`，邮编查询请求 [`/structured`](https://github.com/komoot/photon/blob/master/docs/api-v1.md)，查地址请求 `/reverse`。与自定义主服务同时指定时，仅使用该 Photon 作为备选。 |
 | `IOS_LOCATION_OSM_URL` | 请求 `/{z}/{x}/{y}.png`，与公共图源分开缓存。 |
 
 区域判断使用 [Natural Earth v5.1.2](https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_50m_admin_0_countries.geojson) 的 [公有领域](https://www.naturalearthdata.com/about/terms-of-use/) 1:50m 边界数据，提取 CHN 和 USA 外环并保留四位小数，仅用作图源及投影选择的近似范围。MapTiler 图层使用[官方标志](https://api.maptiler.com/resources/logo.svg)及[署名](https://www.maptiler.com/copyright/)。

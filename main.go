@@ -8,7 +8,7 @@ import (
 	"ios-location-mygo/locales"
 )
 
-const appVersion = "0.3.1"
+const appVersion = "0.3.2"
 
 func main() {
 	mygo.App.SetName("iOS Location")
@@ -31,6 +31,13 @@ func main() {
 			BackgroundColor:      "light-dark(#e8eef5, #161618)",
 		})
 		app.attachWindow(w)
+		w.OnClosed(func() {
+			// On macOS closing the last window need not quit the app.
+			if app.win == w {
+				app.closeAddress()
+				app.addressCache = nil
+			}
+		})
 		return w
 	}
 
@@ -68,6 +75,7 @@ func main() {
 	})
 
 	mygo.App.OnBeforeQuit(func(e *mygo.QuitEvent) {
+		app.closeAddress()
 		app.tiles.Close()
 		svc.Shutdown()
 	})
