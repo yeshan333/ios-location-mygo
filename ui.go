@@ -70,15 +70,20 @@ type nativeApp struct {
 	appIcon *ui.Bitmap
 
 	// Map state (always stored in WGS-84)
-	wgsLat    float64
-	wgsLng    float64
-	zoom      float64
-	layer     MapLayer
-	mapRect   ui.Rect
-	dragging  bool
-	dragMoved bool
-	dragStart ui.Point
-	dragWorld [2]float64
+	wgsLat         float64
+	wgsLng         float64
+	zoom           float64
+	layer          MapLayer
+	choice         MapLayer
+	mapFallback    bool
+	mapUnavailable bool
+	layerMenuOpen  bool
+	keyLoadError   error
+	mapRect        ui.Rect
+	dragging       bool
+	dragMoved      bool
+	dragStart      ui.Point
+	dragWorld      [2]float64
 
 	// Device & spoofer state mirrors (updated on main thread via win.Update)
 	devices        []Device
@@ -120,7 +125,7 @@ func newNativeApp(svc *SpooferService) *nativeApp {
 		state:   svc.GetState(),
 		pairing: svc.GetPairingState(),
 	}
-	a.tiles = NewTileManager(svc.network.client, func() {
+	a.tiles = NewTileManager(svc.network, func() {
 		a.invalidate()
 	})
 	svc.SetOnChange(func() {
@@ -234,13 +239,13 @@ func (a *nativeApp) jumpToWGS(lat, lng, minZoom float64) {
 	if a.zoom < minZoom {
 		a.zoom = minZoom
 	}
-	if maxZ := float64(a.layer.maxZoom()); a.zoom > maxZ {
+	if maxZ := float64(a.choice.maxZoom()); a.zoom > maxZ {
 		a.zoom = maxZ
 	}
 }
 
 func (a *nativeApp) zoomAround(mx, my float64, deltaZoom float64) {
-	maxZ := float64(a.layer.maxZoom())
+	maxZ := float64(a.choice.maxZoom())
 	oldZoom := a.zoom
 	newZoom := oldZoom + deltaZoom
 	if newZoom < 2.5 {
@@ -483,6 +488,8 @@ func (a *nativeApp) view(c *ui.Context) {
 
 	pal := makePalette(c.Theme())
 
+	width, height := c.Size()
+	a.resolveLayer(float64(width), float64(height))
 	ui.Box(c).Fill().Background(pal.canvasBg).Children(func() {
 		// 1. Full-bleed native GPU Slippy Map canvas
 		a.buildMapCanvas(c, pal)
@@ -504,10 +511,7 @@ func (a *nativeApp) view(c *ui.Context) {
 		a.buildBottomHUD(c, pal)
 
 		// 6. Map Attribution Badge
-		ui.Box(c).Absolute().Bottom(6).Right(12).Padding(2, 6).Radius(5).
-			Background(ui.RGBA(0, 0, 0, 0.32)).PassThrough().Children(func() {
-			ui.Text(c, a.layer.attribution()).FontSize(10).TextColor(ui.RGBA(255, 255, 255, 0.85))
-		})
+		a.buildAttribution(c)
 
 		// 7. iOS 27+ Wi-Fi RemotePairing Modal
 		a.buildPairingDialog(c, pal)
@@ -531,59 +535,28 @@ func (a *nativeApp) buildMapCanvas(c *ui.Context, pal palette) {
 				return
 			}
 
-			z := int(math.Floor(a.zoom))
-			if z < 2 {
-				z = 2
-			}
-			if z > a.layer.maxZoom() {
-				z = a.layer.maxZoom()
-			}
-			scale := math.Pow(2.0, a.zoom-float64(z))
-			tPx := tileSize * scale
-			nTiles := 1 << z
-
-			dLat, dLng := a.wgsToDisp(a.wgsLat, a.wgsLng)
-			centerWX, centerWY := latLngToWorldPx(dLat, dLng, a.zoom)
-			tlWX := centerWX - w*0.5
-			tlWY := centerWY - h*0.5
-
-			minTX := int(math.Floor(tlWX/tPx)) - 1
-			maxTX := int(math.Ceil((tlWX + w) / tPx))
-			minTY := max(int(math.Floor(tlWY/tPx)), 0)
-			maxTY := min(int(math.Ceil((tlWY+h)/tPx)), nTiles-1)
-
-			tileW := float32(tPx) + 0.6
-			tileH := float32(tPx) + 0.6
-			missing := 0
-
-			for ty := minTY; ty <= maxTY; ty++ {
-				for tx := minTX; tx <= maxTX; tx++ {
-					wrappedTX := ((tx % nTiles) + nTiles) % nTiles
-					sx := r.X + float32(float64(tx)*tPx-tlWX)
-					sy := r.Y + float32(float64(ty)*tPx-tlWY)
-					dst := ui.Rect{X: sx, Y: sy, W: tileW, H: tileH}
-
-					key := tileKey{layer: a.layer, lang: lang, overlay: false, z: z, x: wrappedTX, y: ty}
-					if bm := a.tiles.GetOrRequest(key); bm != nil {
+			v := viewport(a.layer, lang, a.wgsLat, a.wgsLng, a.zoom, w, h)
+			tlWX, tlWY := v.left, v.top
+			size := float32(v.pitch) + 0.6
+			// Probe the center before fanning out. A missing coverage response
+			// or a rejected API key should cost one request, not a screenful.
+			ready := a.tiles.tile(v.center, !a.mapUnavailable) != nil
+			for y := v.minY; y <= v.maxY; y++ {
+				for x := v.minX; x <= v.maxX; x++ {
+					key := v.key(x, y)
+					dst := ui.Rect{X: r.X + float32(float64(x)*v.pitch-tlWX), Y: r.Y + float32(float64(y)*v.pitch-tlWY), W: size, H: size}
+					if bm := a.tiles.tile(key, ready && !a.mapUnavailable); bm != nil {
 						p.Image(bm, dst, ui.FillBox)
 					} else {
-						missing++
 						p.Fill(dst, ui.RGBA(130, 148, 168, 0.08), 0)
 					}
-
-					if a.layer.hasOverlay() {
-						ovKey := key
-						ovKey.overlay = true
-						if ovBM := a.tiles.GetOrRequest(ovKey); ovBM != nil {
-							p.Image(ovBM, dst, ui.FillBox)
-						} else {
-							missing++
+					if a.layer.hasOverlay() && ready {
+						key.overlay = true
+						if bm := a.tiles.tile(key, !a.mapUnavailable); bm != nil {
+							p.Image(bm, dst, ui.FillBox)
 						}
 					}
 				}
-			}
-			if missing > 0 {
-				p.After(60 * time.Millisecond)
 			}
 
 			// Locked location beacon
@@ -992,6 +965,11 @@ func (a *nativeApp) buildSearchSection(c *ui.Context, pal palette) {
 					})
 					return
 				}
+				if missingStreetName(a.searchQuery, a.searchResults) {
+					ui.Box(c).Padding(5, 9).Children(func() {
+						ui.Text(c, locales.SearchPartial()).FontSize(11.5).FontWeight(550).TextColor(pal.text)
+					})
+				}
 				for _, it := range a.searchResults {
 					row := ui.Row(c).Padding(7, 9).Gap(8).Radius(8).AlignItems(ui.Center).Cursor(ui.CursorPointer)
 					if row.Hovered() {
@@ -1011,13 +989,10 @@ func (a *nativeApp) buildSearchSection(c *ui.Context, pal palette) {
 					if row.Clicked() {
 						a.jumpToWGS(it.Latitude, it.Longitude, 15)
 						a.clearSearch()
+						return
 					}
 				}
-				if ui.ButtonBase(c).Padding(5, 9).Cursor(ui.CursorPointer).Children(func() {
-					ui.Text(c, "© OpenStreetMap contributors").FontSize(10.5).TextColor(pal.muted)
-				}).Clicked() {
-					c.OpenURL("https://www.openstreetmap.org/copyright")
-				}
+				buildSearchCredit(c, pal, a.searchResults[0].Source)
 			})
 		}
 	})
@@ -1358,35 +1333,6 @@ func (a *nativeApp) buildConsoleDrawer(c *ui.Context, pal palette) {
 	})
 }
 
-func (a *nativeApp) buildLayerBar(c *ui.Context, pal palette) {
-	ui.Row(c).Absolute().Top(14).Right(14).Padding(3.5).Gap(2).Radius(12).
-		Material(glass.Glass{Tint: pal.glassPill}).Border(1, pal.panelBorder).
-		Children(func() {
-			for _, layer := range allMapLayers {
-				l := layer
-				active := l == a.layer
-				btn := ui.ButtonBase(c).Row().Height(27).Padding(0, 10).Radius(8.5).Center().Cursor(ui.CursorPointer)
-				fg := pal.textSub
-				if active {
-					btn.Background(pal.accent)
-					fg = ui.RGB(255, 255, 255)
-				} else if btn.Hovered() {
-					btn.Background(pal.surfaceHover)
-					fg = pal.text
-				}
-				btn.Children(func() {
-					ui.Text(c, l.label()).FontSize(12).FontWeight(600).TextColor(fg)
-				})
-				if btn.Clicked() {
-					a.layer = l
-					if maxZ := float64(l.maxZoom()); a.zoom > maxZ {
-						a.zoom = maxZ
-					}
-				}
-			}
-		})
-}
-
 func (a *nativeApp) buildMapControls(c *ui.Context, pal palette) {
 	ui.Column(c).Absolute().Bottom(36).Right(14).Gap(8).
 		Children(func() {
@@ -1419,7 +1365,7 @@ func (a *nativeApp) buildMapControls(c *ui.Context, pal palette) {
 					ui.Icon(c, icPlus).Size(15, 15).TextColor(pal.text)
 				})
 				if zi.Clicked() {
-					a.zoom = math.Min(a.zoom+1, float64(a.layer.maxZoom()))
+					a.zoom = math.Min(a.zoom+1, float64(a.choice.maxZoom()))
 				}
 
 				ui.Box(c).Height(1).FillWidth().Background(pal.divider)
@@ -1439,7 +1385,12 @@ func (a *nativeApp) buildMapControls(c *ui.Context, pal palette) {
 }
 
 func (a *nativeApp) buildBottomHUD(c *ui.Context, pal palette) {
-	ui.Row(c).Absolute().Bottom(16).Left(0).Right(0).Justify(ui.Center).PassThrough().Children(func() {
+	width, _ := c.Size()
+	left := float32(0)
+	if !a.collapsed {
+		left = max(0, min(340, 1050-width))
+	}
+	ui.Row(c).Absolute().Bottom(30).Left(left).Right(0).Justify(ui.Center).PassThrough().Children(func() {
 		hud := ui.ButtonBase(c).Row().Height(32).Padding(0, 13).Gap(8).Radius(999).
 			Material(glass.Glass{Tint: pal.glassPill, Interactive: true}).Border(1, pal.panelBorder).
 			AlignItems(ui.Center).Cursor(ui.CursorPointer).Label("Copy WGS-84 Coordinates")

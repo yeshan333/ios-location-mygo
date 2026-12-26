@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -92,6 +91,7 @@ type Favorite struct {
 
 // SearchResult is a geocoding match returned to the map UI.
 type SearchResult struct {
+	Source    string  `json:"source,omitempty"`
 	Name      string  `json:"name"`
 	Sub       string  `json:"sub"`
 	Latitude  float64 `json:"latitude"`
@@ -221,13 +221,13 @@ func (s *SpooferService) broadcastPairing(ps PairingState) {
 // Xcode's xcrun devicectl.
 func (s *SpooferService) ListDevices(ctx context.Context) ([]Device, error) {
 	var (
-		wg          sync.WaitGroup
-		usbmuxDevs  []usbmuxEntry
-		devCtlDevs  []devicectlEntry
-		remoteDevs  []remoteWifiEntry
-		usbmuxErr   error
-		devCtlErr   error
-		remoteErr   error
+		wg         sync.WaitGroup
+		usbmuxDevs []usbmuxEntry
+		devCtlDevs []devicectlEntry
+		remoteDevs []remoteWifiEntry
+		usbmuxErr  error
+		devCtlErr  error
+		remoteErr  error
 	)
 
 	wg.Add(3)
@@ -947,7 +947,7 @@ func parseCoordQuery(q string) (float64, float64, bool) {
 	return lat, lng, true
 }
 
-// SearchPlace searches OpenStreetMap Nominatim (or parses direct coordinates).
+// SearchPlace handles coordinates locally, before contacting any search provider.
 func (s *SpooferService) SearchPlace(ctx context.Context, query string) ([]SearchResult, error) {
 	q := strings.TrimSpace(query)
 	if q == "" {
@@ -963,55 +963,7 @@ func (s *SpooferService) SearchPlace(ctx context.Context, query string) ([]Searc
 		}}, nil
 	}
 
-	acceptLang := "en,zh-CN"
-	if s.GetLocale() == "zh-Hans" {
-		acceptLang = "zh-CN,en"
-	}
-	path := "/search?format=json&limit=6&accept-language=" + acceptLang + "&q=" + url.QueryEscape(q)
-	var raw []struct {
-		DisplayName string `json:"display_name"`
-		Lat         string `json:"lat"`
-		Lon         string `json:"lon"`
-	}
-	if err := s.network.getJSON(ctx, s.network.client, path, &raw); err != nil {
-		return nil, err
-	}
-	if raw == nil {
-		return nil, errBadResponse
-	}
-
-	results := make([]SearchResult, 0, len(raw))
-	for _, it := range raw {
-		lat, err1 := strconv.ParseFloat(it.Lat, 64)
-		lng, err2 := strconv.ParseFloat(it.Lon, 64)
-		if err1 != nil || err2 != nil || validateCoords(lat, lng) != nil {
-			continue
-		}
-		parts := strings.Split(it.DisplayName, ",")
-		name := strings.TrimSpace(parts[0])
-		sub := ""
-		if len(parts) > 1 {
-			end := len(parts)
-			if end > 4 {
-				end = 4
-			}
-			trimmed := make([]string, 0, end-1)
-			for _, p := range parts[1:end] {
-				trimmed = append(trimmed, strings.TrimSpace(p))
-			}
-			sub = strings.Join(trimmed, ", ")
-		}
-		results = append(results, SearchResult{
-			Name:      name,
-			Sub:       sub,
-			Latitude:  lat,
-			Longitude: lng,
-		})
-	}
-	if len(raw) > 0 && len(results) == 0 {
-		return nil, errBadResponse
-	}
-	return results, nil
+	return s.network.search(ctx, q, s.GetLocale())
 }
 
 // --- Discovery helpers ---

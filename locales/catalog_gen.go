@@ -124,6 +124,16 @@ func (msgs Messages) SearchEmpty() string {
 	return Catalog.Format(msgs.locale, "searchEmpty", nil)
 }
 
+// SearchPartial says "Partial matches. Check the street name."
+// in the language the app shows.
+func SearchPartial() string { return In(i18n.Locale()).SearchPartial() }
+
+// SearchPartial says "Partial matches. Check the street name."
+// in the language of msgs.
+func (msgs Messages) SearchPartial() string {
+	return Catalog.Format(msgs.locale, "searchPartial", nil)
+}
+
 // SearchTimeout says "Search timed out. Check your network or proxy settings."
 // in the language the app shows.
 func SearchTimeout() string { return In(i18n.Locale()).SearchTimeout() }
@@ -774,14 +784,14 @@ func (msgs Messages) LayerGsat() string {
 	return Catalog.Format(msgs.locale, "layerGsat", nil)
 }
 
-// LayerOsm says "Esri Streets"
+// LayerEsri says "Esri Streets"
 // in the language the app shows.
-func LayerOsm() string { return In(i18n.Locale()).LayerOsm() }
+func LayerEsri() string { return In(i18n.Locale()).LayerEsri() }
 
-// LayerOsm says "Esri Streets"
+// LayerEsri says "Esri Streets"
 // in the language of msgs.
-func (msgs Messages) LayerOsm() string {
-	return Catalog.Format(msgs.locale, "layerOsm", nil)
+func (msgs Messages) LayerEsri() string {
+	return Catalog.Format(msgs.locale, "layerEsri", nil)
 }
 
 // LayerAmap says "AutoNavi"
@@ -802,6 +812,246 @@ func LayerSat() string { return In(i18n.Locale()).LayerSat() }
 // in the language of msgs.
 func (msgs Messages) LayerSat() string {
 	return Catalog.Format(msgs.locale, "layerSat", nil)
+}
+
+// LayerAuto says "Auto"
+// in the language the app shows.
+func LayerAuto() string { return In(i18n.Locale()).LayerAuto() }
+
+// LayerAuto says "Auto"
+// in the language of msgs.
+func (msgs Messages) LayerAuto() string {
+	return Catalog.Format(msgs.locale, "layerAuto", nil)
+}
+
+// LayerStreet says "Street"
+// in the language the app shows.
+func LayerStreet() string { return In(i18n.Locale()).LayerStreet() }
+
+// LayerStreet says "Street"
+// in the language of msgs.
+func (msgs Messages) LayerStreet() string {
+	return Catalog.Format(msgs.locale, "layerStreet", nil)
+}
+
+// LayerSatellite says "Satellite"
+// in the language the app shows.
+func LayerSatellite() string { return In(i18n.Locale()).LayerSatellite() }
+
+// LayerSatellite says "Satellite"
+// in the language of msgs.
+func (msgs Messages) LayerSatellite() string {
+	return Catalog.Format(msgs.locale, "layerSatellite", nil)
+}
+
+// LayerSource says "Map source"
+// in the language the app shows.
+func LayerSource() string { return In(i18n.Locale()).LayerSource() }
+
+// LayerSource says "Map source"
+// in the language of msgs.
+func (msgs Messages) LayerSource() string {
+	return Catalog.Format(msgs.locale, "layerSource", nil)
+}
+
+// LayerUSGS says "USGS Aerial"
+// in the language the app shows.
+func LayerUSGS() string { return In(i18n.Locale()).LayerUSGS() }
+
+// LayerUSGS says "USGS Aerial"
+// in the language of msgs.
+func (msgs Messages) LayerUSGS() string {
+	return Catalog.Format(msgs.locale, "layerUSGS", nil)
+}
+
+// LayerTilerSat says "MapTiler Satellite"
+// in the language the app shows.
+func LayerTilerSat() string { return In(i18n.Locale()).LayerTilerSat() }
+
+// LayerTilerSat says "MapTiler Satellite"
+// in the language of msgs.
+func (msgs Messages) LayerTilerSat() string {
+	return Catalog.Format(msgs.locale, "layerTilerSat", nil)
+}
+
+// LayerFallback says "Switched to {source}"
+// in the language the app shows.
+func LayerFallback(source string) string { return In(i18n.Locale()).LayerFallback(source) }
+
+// LayerFallback says "Switched to {source}"
+// in the language of msgs.
+func (msgs Messages) LayerFallback(source string) string {
+	return Catalog.Format(msgs.locale, "layerFallback", map[string]any{"source": source})
+}
+
+// LayerUnavailable says "No map source is available"
+// in the language the app shows.
+func LayerUnavailable() string { return In(i18n.Locale()).LayerUnavailable() }
+
+// LayerUnavailable says "No map source is available"
+// in the language of msgs.
+func (msgs Messages) LayerUnavailable() string {
+	return Catalog.Format(msgs.locale, "layerUnavailable", nil)
+}
+
+// LayerRetry says "Retry preferred source"
+// in the language the app shows.
+func LayerRetry() string { return In(i18n.Locale()).LayerRetry() }
+
+// LayerRetry says "Retry preferred source"
+// in the language of msgs.
+func (msgs Messages) LayerRetry() string {
+	return Catalog.Format(msgs.locale, "layerRetry", nil)
+}
+
+// UsOnly says "USGS covers the US. Showing {source}."
+// in the language the app shows.
+func UsOnly(source string) string { return In(i18n.Locale()).UsOnly(source) }
+
+// UsOnly says "USGS covers the US. Showing {source}."
+// in the language of msgs.
+func (msgs Messages) UsOnly(source string) string {
+	return Catalog.Format(msgs.locale, "usOnly", map[string]any{"source": source})
+}
+
+// SearchFallback says "Use backup search services"
+// in the language the app shows.
+func SearchFallback() string { return In(i18n.Locale()).SearchFallback() }
+
+// SearchFallback says "Use backup search services"
+// in the language of msgs.
+func (msgs Messages) SearchFallback() string {
+	return Catalog.Format(msgs.locale, "searchFallback", nil)
+}
+
+// SearchFallbackHint says "If Nominatim fails or finds nothing, send the query to MapTiler (with a key) and then Photon. Coordinates stay local."
+// in the language the app shows.
+func SearchFallbackHint() string { return In(i18n.Locale()).SearchFallbackHint() }
+
+// SearchFallbackHint says "If Nominatim fails or finds nothing, send the query to MapTiler (with a key) and then Photon. Coordinates stay local."
+// in the language of msgs.
+func (msgs Messages) SearchFallbackHint() string {
+	return Catalog.Format(msgs.locale, "searchFallbackHint", nil)
+}
+
+// CustomSearchOnly says "Using only your custom search service."
+// in the language the app shows.
+func CustomSearchOnly() string { return In(i18n.Locale()).CustomSearchOnly() }
+
+// CustomSearchOnly says "Using only your custom search service."
+// in the language of msgs.
+func (msgs Messages) CustomSearchOnly() string {
+	return Catalog.Format(msgs.locale, "customSearchOnly", nil)
+}
+
+// KeySetup says "Set up"
+// in the language the app shows.
+func KeySetup() string { return In(i18n.Locale()).KeySetup() }
+
+// KeySetup says "Set up"
+// in the language of msgs.
+func (msgs Messages) KeySetup() string {
+	return Catalog.Format(msgs.locale, "keySetup", nil)
+}
+
+// KeyTitle says "MapTiler API key"
+// in the language the app shows.
+func KeyTitle() string { return In(i18n.Locale()).KeyTitle() }
+
+// KeyTitle says "MapTiler API key"
+// in the language of msgs.
+func (msgs Messages) KeyTitle() string {
+	return Catalog.Format(msgs.locale, "keyTitle", nil)
+}
+
+// KeyHint says "Optional for street maps, imagery and backup search. Saved in the macOS Keychain. Requests count toward your MapTiler…"
+// in the language the app shows.
+func KeyHint() string { return In(i18n.Locale()).KeyHint() }
+
+// KeyHint says "Optional for street maps, imagery and backup search. Saved in the macOS Keychain. Requests count toward your MapTiler…"
+// in the language of msgs.
+func (msgs Messages) KeyHint() string {
+	return Catalog.Format(msgs.locale, "keyHint", nil)
+}
+
+// KeyLink says "Get a key from MapTiler ↗"
+// in the language the app shows.
+func KeyLink() string { return In(i18n.Locale()).KeyLink() }
+
+// KeyLink says "Get a key from MapTiler ↗"
+// in the language of msgs.
+func (msgs Messages) KeyLink() string {
+	return Catalog.Format(msgs.locale, "keyLink", nil)
+}
+
+// KeyEnter says "Paste an API key"
+// in the language the app shows.
+func KeyEnter() string { return In(i18n.Locale()).KeyEnter() }
+
+// KeyEnter says "Paste an API key"
+// in the language of msgs.
+func (msgs Messages) KeyEnter() string {
+	return Catalog.Format(msgs.locale, "keyEnter", nil)
+}
+
+// KeyReplace says "Paste a replacement key"
+// in the language the app shows.
+func KeyReplace() string { return In(i18n.Locale()).KeyReplace() }
+
+// KeyReplace says "Paste a replacement key"
+// in the language of msgs.
+func (msgs Messages) KeyReplace() string {
+	return Catalog.Format(msgs.locale, "keyReplace", nil)
+}
+
+// KeyRemove says "Remove key"
+// in the language the app shows.
+func KeyRemove() string { return In(i18n.Locale()).KeyRemove() }
+
+// KeyRemove says "Remove key"
+// in the language of msgs.
+func (msgs Messages) KeyRemove() string {
+	return Catalog.Format(msgs.locale, "keyRemove", nil)
+}
+
+// KeyStored says "Key saved in Keychain"
+// in the language the app shows.
+func KeyStored() string { return In(i18n.Locale()).KeyStored() }
+
+// KeyStored says "Key saved in Keychain"
+// in the language of msgs.
+func (msgs Messages) KeyStored() string {
+	return Catalog.Format(msgs.locale, "keyStored", nil)
+}
+
+// KeyRemoved says "MapTiler key removed"
+// in the language the app shows.
+func KeyRemoved() string { return In(i18n.Locale()).KeyRemoved() }
+
+// KeyRemoved says "MapTiler key removed"
+// in the language of msgs.
+func (msgs Messages) KeyRemoved() string {
+	return Catalog.Format(msgs.locale, "keyRemoved", nil)
+}
+
+// KeyInvalid says "Enter the API key only, without a URL or spaces."
+// in the language the app shows.
+func KeyInvalid() string { return In(i18n.Locale()).KeyInvalid() }
+
+// KeyInvalid says "Enter the API key only, without a URL or spaces."
+// in the language of msgs.
+func (msgs Messages) KeyInvalid() string {
+	return Catalog.Format(msgs.locale, "keyInvalid", nil)
+}
+
+// KeychainError says "Cannot access the macOS Keychain. Check permissions and try again."
+// in the language the app shows.
+func KeychainError() string { return In(i18n.Locale()).KeychainError() }
+
+// KeychainError says "Cannot access the macOS Keychain. Check permissions and try again."
+// in the language of msgs.
+func (msgs Messages) KeychainError() string {
+	return Catalog.Format(msgs.locale, "keychainError", nil)
 }
 
 // CityLA says "Los Angeles"

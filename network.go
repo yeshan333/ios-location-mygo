@@ -17,31 +17,37 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/netproxy"
 	"ios-location-mygo/locales"
 )
 
 const (
-	proxyAuto   = "auto"
-	proxyManual = "manual"
-	proxyDirect = "direct"
+	proxyAuto        = "auto"
+	proxyManual      = "manual"
+	proxyDirect      = "direct"
+	defaultNominatim = "https://nominatim.openstreetmap.org"
+	mapUserAgent     = "iOS-Location-MyGo/" + appVersion + " (https://github.com/yeshan333/ios-location-mygo)"
 )
 
 var (
 	errInvalidProxy = errors.New("invalid proxy settings")
 	errProxySave    = errors.New("cannot save proxy settings")
 	errBadResponse  = errors.New("invalid geocoder response")
+	errInvalidKey   = errors.New("invalid MapTiler key")
+	errKeychain     = errors.New("MapTiler keychain unavailable")
 )
 
 type proxySettings struct {
-	Mode    string `json:"mode"`
-	Address string `json:"address,omitempty"`
+	Mode         string `json:"mode"`
+	Address      string `json:"address,omitempty"`
+	SingleSearch bool   `json:"singleSearch,omitempty"`
 }
 
 func (p proxySettings) normalized() (proxySettings, error) {
 	switch p.Mode {
 	case proxyAuto, proxyDirect:
-		return proxySettings{Mode: p.Mode}, nil
+		return proxySettings{Mode: p.Mode, SingleSearch: p.SingleSearch}, nil
 	case proxyManual:
 		addr := strings.TrimSpace(p.Address)
 		if !strings.Contains(addr, "://") {
@@ -64,7 +70,7 @@ func (p proxySettings) normalized() (proxySettings, error) {
 			return proxySettings{}, errInvalidProxy
 		}
 		u.Path = ""
-		return proxySettings{Mode: proxyManual, Address: u.String()}, nil
+		return proxySettings{Mode: proxyManual, Address: u.String(), SingleSearch: p.SingleSearch}, nil
 	default:
 		return proxySettings{}, errInvalidProxy
 	}
@@ -88,10 +94,14 @@ func (p proxySettings) proxyFor(req *http.Request) (*url.URL, error) {
 // mapNetwork is private to search and map tiles. It never changes the process
 // environment or the device discovery and pairing subprocesses.
 type mapNetwork struct {
-	client   *http.Client
-	settings atomic.Pointer[proxySettings]
-	path     string
-	baseURL  string
+	client    *http.Client
+	settings  atomic.Pointer[proxySettings]
+	path      string
+	baseURL   string
+	photonURL string
+	osmURL    string
+	key       atomic.Pointer[string]
+	secrets   mapKeyStore
 
 	// Search and user-initiated connection checks share the Nominatim limit.
 	mu       sync.Mutex
@@ -99,9 +109,20 @@ type mapNetwork struct {
 }
 
 func newMapNetwork() *mapNetwork {
-	n := &mapNetwork{baseURL: strings.TrimRight(os.Getenv("IOS_LOCATION_NOMINATIM_URL"), "/")}
+	n := &mapNetwork{
+		baseURL:   strings.TrimRight(os.Getenv("IOS_LOCATION_NOMINATIM_URL"), "/"),
+		photonURL: strings.TrimRight(os.Getenv("IOS_LOCATION_PHOTON_URL"), "/"),
+		osmURL:    strings.TrimRight(os.Getenv("IOS_LOCATION_OSM_URL"), "/"),
+		secrets:   mygo.Secrets,
+	}
 	if n.baseURL == "" {
-		n.baseURL = "https://nominatim.openstreetmap.org"
+		n.baseURL = defaultNominatim
+	}
+	if n.osmURL == "" {
+		n.osmURL = "https://tile.openstreetmap.org"
+	}
+	if n.photonURL == "" && n.baseURL == defaultNominatim {
+		n.photonURL = "https://photon.komoot.io"
 	}
 	n.settings.Store(&proxySettings{Mode: proxyAuto})
 	n.client = mapClient(func(req *http.Request) (*url.URL, error) {
@@ -113,7 +134,15 @@ func newMapNetwork() *mapNetwork {
 func mapClient(proxy func(*http.Request) (*url.URL, error)) *http.Client {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.Proxy = proxy
-	return &http.Client{Transport: tr, Timeout: 10 * time.Second}
+	return &http.Client{
+		Transport: tr, Timeout: 10 * time.Second,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 5 || via[0].URL.Hostname() == "api.maptiler.com" {
+				return http.ErrUseLastResponse
+			}
+			return nil
+		},
+	}
 }
 
 // Called once, after MyGo resolves PathUserData and before the first window.
@@ -164,11 +193,6 @@ type serviceStatus int
 func (s serviceStatus) Error() string { return fmt.Sprintf("HTTP %d", s) }
 
 func (n *mapNetwork) getJSON(ctx context.Context, client *http.Client, path string, result any) error {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, n.baseURL+path, nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("User-Agent", "iOS-Location-MyGo/"+appVersion+" (https://github.com/yeshan333/ios-location-mygo)")
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -188,18 +212,35 @@ func (n *mapNetwork) getJSON(ctx context.Context, client *http.Client, path stri
 		case <-time.After(delay):
 		}
 	}
+	return requestJSON(ctx, client, n.baseURL+path, result)
+}
+
+func requestJSON(ctx context.Context, client *http.Client, endpoint string, result any) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return errBadResponse
+	}
+	req.Header.Set("User-Agent", mapUserAgent)
 	resp, err := client.Do(req)
 	if err != nil {
+		var requestErr *url.Error
+		if errors.As(err, &requestErr) {
+			return requestErr.Err
+		}
 		return err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
 		return serviceStatus(resp.StatusCode)
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(result); err != nil {
+	data, err := io.ReadAll(io.LimitReader(resp.Body, (1<<20)+1))
+	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
 			return err
 		}
+		return errBadResponse
+	}
+	if len(data) > 1<<20 || json.Unmarshal(data, result) != nil {
 		return errBadResponse
 	}
 	return nil
@@ -246,6 +287,10 @@ func networkErrorText(err error) string {
 	var status serviceStatus
 	var netErr net.Error
 	switch {
+	case errors.Is(err, errKeychain):
+		return locales.KeychainError()
+	case errors.Is(err, errInvalidKey):
+		return locales.KeyInvalid()
 	case errors.Is(err, errInvalidProxy):
 		return locales.ProxyInvalid()
 	case errors.Is(err, errProxySave):

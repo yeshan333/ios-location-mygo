@@ -8,7 +8,7 @@ import (
 	"ios-location-mygo/locales"
 )
 
-const appVersion = "0.2.1"
+const appVersion = "0.3.0"
 
 func main() {
 	mygo.App.SetName("iOS Location")
@@ -36,6 +36,7 @@ func main() {
 
 	mygo.App.WhenReady(func() {
 		svc.InitDataDir()
+		app.keyLoadError = svc.network.loadMapKey()
 		settings := &mygo.MenuItem{
 			Label:       locales.ProxyTitle() + "…",
 			Accelerator: "Cmd+,",
@@ -67,6 +68,7 @@ func main() {
 	})
 
 	mygo.App.OnBeforeQuit(func(e *mygo.QuitEvent) {
+		app.tiles.Close()
 		svc.Shutdown()
 	})
 

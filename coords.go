@@ -1,6 +1,10 @@
 package main
 
-import "math"
+import (
+	_ "embed"
+	"encoding/json"
+	"math"
+)
 
 const (
 	earthA   = 6378245.0
@@ -8,8 +12,43 @@ const (
 	tileSize = 256.0
 )
 
+// Outer rings of CHN and USA, rounded to four decimals, from Natural Earth
+// 1:50m admin_0_countries v5.1.2 (public domain). Only used for local map
+// selection and projection, never to change the selected WGS-84 location.
+//
+//go:embed assets/map-regions.json
+var mapRegionsJSON []byte
+
+type ring [][2]float64
+
+var mapRegions map[string][]ring
+
+func init() {
+	if err := json.Unmarshal(mapRegionsJSON, &mapRegions); err != nil {
+		panic(err)
+	}
+}
+
+func inRegion(code string, lat, lng float64) bool {
+	for _, path := range mapRegions[code] {
+		inside := false
+		prev := path[len(path)-1]
+		for _, pt := range path {
+			if (pt[1] > lat) != (prev[1] > lat) &&
+				lng < (prev[0]-pt[0])*(lat-pt[1])/(prev[1]-pt[1])+pt[0] {
+				inside = !inside
+			}
+			prev = pt
+		}
+		if inside {
+			return true
+		}
+	}
+	return false
+}
+
 func outOfChina(lat, lng float64) bool {
-	return lng < 72.004 || lng > 137.8347 || lat < 0.8293 || lat > 55.8271
+	return lng < 72 || lng > 138 || lat < 0 || lat > 56 || !inRegion("CHN", lat, lng)
 }
 
 func transformLat(x, y float64) float64 {

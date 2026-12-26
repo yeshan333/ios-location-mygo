@@ -15,18 +15,22 @@ var proxyModes = [...]string{proxyAuto, proxyManual, proxyDirect}
 // The dialog edits a draft. Switching modes or typing invalid input must not
 // affect traffic until the user saves.
 type proxyDialog struct {
-	open        bool
-	mode        int
-	address     string
-	autoAddress string
-	testing     bool
-	cancel      context.CancelFunc
-	elapsed     time.Duration
-	err         error
+	open           bool
+	page           int
+	keyInput       string
+	requestedLayer MapLayer
+	allowFallback  bool
+	mode           int
+	address        string
+	autoAddress    string
+	testing        bool
+	cancel         context.CancelFunc
+	elapsed        time.Duration
+	err            error
 }
 
 func (d *proxyDialog) draft() proxySettings {
-	return proxySettings{Mode: proxyModes[d.mode], Address: d.address}
+	return proxySettings{Mode: proxyModes[d.mode], Address: d.address, SingleSearch: !d.allowFallback}
 }
 
 func (d *proxyDialog) resetCheck() {
@@ -45,7 +49,7 @@ func (a *nativeApp) openProxySettings() {
 	}
 	n := a.svc.network
 	current := n.settings.Load()
-	d := &proxyDialog{open: true, address: current.Address}
+	d := &proxyDialog{open: true, address: current.Address, allowFallback: !current.SingleSearch}
 	for i, mode := range proxyModes {
 		if mode == current.Mode {
 			d.mode = i
@@ -105,10 +109,19 @@ func (a *nativeApp) buildProxyDialog(c *ui.Context, pal palette) {
 	}
 	ui.DialogBase(c, &d.open, func(backdrop, panel ui.Element) {
 		backdrop.Background(ui.RGBA(0, 0, 0, 0.38))
-		panel.Width(410).Padding(20).Gap(14).Radius(18).Label(locales.ProxyTitle()).
+		panel.Width(430).Padding(20).Gap(14).Radius(18).Label(locales.ProxyTitle()).
 			Material(glass.Glass{Tint: pal.glassTint, Clarity: 0.18}).Border(1, pal.panelBorder)
+		if ui.Segmented(c, &d.page, locales.ProxyTitle(), "MapTiler").FillEqually().Changed() {
+			d.resetCheck()
+			if d.page == 0 && proxyModes[d.mode] == proxyAuto {
+				a.inspectProxy(d, false)
+			}
+		}
+		if d.page == 1 {
+			a.buildKeySettings(c, pal, d)
+			return
+		}
 		ui.Column(c).Gap(5).Children(func() {
-			ui.Text(c, locales.ProxyTitle()).FontSize(16).FontWeight(650).TextColor(pal.text)
 			ui.Text(c, locales.ProxyScope()).FontSize(12).TextColor(pal.textSub)
 		})
 		mode := ui.Segmented(c, &d.mode, locales.ProxyAuto(), locales.ProxyManual(), locales.ProxyDirect()).
@@ -149,6 +162,14 @@ func (a *nativeApp) buildProxyDialog(c *ui.Context, pal palette) {
 				ui.Text(c, locales.ProxyDirectHint()).FontSize(12).TextColor(pal.textSub)
 			}
 		})
+		ui.Column(c).Gap(5).Children(func() {
+			if a.svc.network.baseURL != defaultNominatim && a.svc.network.photonURL == "" {
+				ui.Text(c, locales.CustomSearchOnly()).FontSize(11.5).TextColor(pal.textSub)
+				return
+			}
+			ui.Checkbox(c, &d.allowFallback, locales.SearchFallback())
+			ui.Text(c, locales.SearchFallbackHint()).FontSize(11.5).TextColor(pal.textSub)
+		})
 		if d.err != nil {
 			ui.Text(c, networkErrorText(d.err)).FontSize(12).TextColor(pal.red)
 		} else if d.elapsed > 0 {
@@ -176,6 +197,9 @@ func (a *nativeApp) buildProxyDialog(c *ui.Context, pal palette) {
 					d.err = err
 					return
 				}
+				if a.tiles != nil {
+					a.tiles.reset(false)
+				}
 				d.open = false
 				if retry {
 					a.runSearch(a.searchQuery)
@@ -189,4 +213,65 @@ func (a *nativeApp) buildProxyDialog(c *ui.Context, pal palette) {
 		d.resetCheck()
 		a.proxyDialog = nil
 	}
+}
+
+func (a *nativeApp) buildKeySettings(c *ui.Context, pal palette, d *proxyDialog) {
+	n := a.svc.network
+	configured := n.mapTilerKey() != ""
+	ui.Column(c).Gap(6).Children(func() {
+		ui.Text(c, locales.KeyTitle()).FontSize(15).FontWeight(600).TextColor(pal.text)
+		ui.Text(c, locales.KeyHint()).FontSize(12).TextColor(pal.textSub)
+		credit(c, locales.KeyLink(), "https://cloud.maptiler.com/account/keys/", pal.accent)
+	})
+	placeholder := locales.KeyEnter()
+	if configured {
+		placeholder = locales.KeyReplace()
+	}
+	field := ui.TextInput(c, &d.keyInput).Password().Label(locales.KeyTitle()).
+		Placeholder(placeholder).Height(34).Radius(9).Background(pal.inputBg).Border(1, pal.divider).FontSize(13)
+	if field.Changed() {
+		d.err = nil
+	}
+	if d.err != nil {
+		ui.Text(c, networkErrorText(d.err)).FontSize(12).TextColor(pal.red)
+	} else if a.keyLoadError != nil {
+		ui.Text(c, networkErrorText(a.keyLoadError)).FontSize(12).TextColor(pal.red)
+	} else if configured {
+		ui.Text(c, locales.KeyStored()).FontSize(12).TextColor(pal.green)
+	}
+	ui.Row(c).AlignItems(ui.Center).Gap(8).Children(func() {
+		remove := configured && actionButton(c, pal, locales.KeyRemove(), false).Clicked()
+		ui.Box(c).Grow(1)
+		if actionButton(c, pal, locales.BtnCancel(), false).Clicked() {
+			d.open = false
+		}
+		if !(actionButton(c, pal, locales.BtnSave(), true).Clicked() || field.Submitted() || remove) || !d.open {
+			return
+		}
+		if err := n.saveMapKey(d.keyInput, remove); err != nil {
+			d.err = err
+			return
+		}
+		d.keyInput = ""
+		d.open = false
+		a.keyLoadError = nil
+		if a.tiles != nil {
+			a.tiles.reset(true)
+		}
+		if remove {
+			if a.choice.needsKey() {
+				if a.choice.satellite() {
+					a.chooseLayer(LayerAutoSat)
+				} else {
+					a.chooseLayer(LayerAuto)
+				}
+			}
+			c.Toast(locales.KeyRemoved())
+		} else {
+			if d.requestedLayer.needsKey() {
+				a.chooseLayer(d.requestedLayer)
+			}
+			c.Toast(locales.KeyStored())
+		}
+	})
 }

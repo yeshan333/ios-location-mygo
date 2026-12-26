@@ -24,18 +24,31 @@
 
 - **100% 纯 Go 原生 GPU 渲染（零 WebView）**：
   - 使用 `github.com/egoist/mygo/ui` 直接通过 macOS Metal GPU 绘制全部界面，配合 `plugins/glass` 原生 Liquid Glass 折射磨砂着色器，无 WebView 启动开销与内存负担。
-  - 自研 Go 并发 Slippy 瓦片地图引擎（`tiles.go` + `coords.go`）：6 协程 LIFO 并发拉取、`ui.DecodeBitmap` GPU 纹理缓存 + 本地磁盘缓存（`~/Library/Caches/iOS Location/tiles/`），支持拖拽平移、点击选点、滚轮定焦缩放以及 MacBook 触控板双指捏合缩放（`ui.InputZoom`）。
+  - Go 瓦片地图引擎使用 6 个下载协程，优先加载当前视野，支持拖拽平移、点击选点、滚轮定焦缩放以及 MacBook 触控板双指捏合缩放（`ui.InputZoom`）。
 - **三通道设备发现与内置无线配对**：
   - 独立 **iOS 17+ / 27+ RemotePairing 隧道**（`pymobiledevice3 remote browse` / `--remotepairing`），彻底摆脱 macOS `usbmuxd` 空闲掉线。
   - 内置 **Wi-Fi 无线配对向导**（`pymobiledevice3 remote pair-host`），支持 6 位 PIN 码局域网直连配对。
   - 自动兼容 `usbmux` 与 Xcode `xcrun devicectl` 有线模式，单隧道防冲突冷却重试与真实 GPS 一键恢复。
 - **多图源与 WGS-84 ↔ GCJ-02 自动纠偏**：
-  - 内置 **谷歌地图 / 谷歌卫星**、**Esri 街道**、**高德地图**、**高德卫星（影像 + 路网标注双层叠加）**。
-  - 自动完成中国大陆 GCJ-02 与真实 GPS WGS-84 坐标双向纠偏。
+  - 支持高德、Google、Esri、OpenStreetMap、USGS 和可选的 MapTiler。自动模式按位置选择图源，加载失败会切换到备用图源。
+  - 选点和收藏始终使用 WGS-84。图层切换时，按当前图源和所在区域处理 GCJ-02 坐标偏移。
 - **全栈中英双语 i18n（`zh-Hans` / `en`）**：
   - 基于 MyGo 原生 `locales/*.json` + `mygo generate` 类型安全词条，标题栏一键切换 `EN` / `中`，实时同步全部原生 UI、macOS 顶部菜单栏、Go 后端日志/状态、Google 地图瓦片语言及 Nominatim 地点搜索语言，并自动持久化语言偏好。
 - **离线收藏与快捷键**：
   - 收藏夹保存在 `~/Library/Application Support/iOS Location/favorites.json`，支持 `⌘K` 聚焦搜索、`⌘\` 收起/展开控制面板查看全屏地图。
+
+## 地图与图源
+
+在右上角切换「街道」或「卫星」，点旁边的图源名称可以手动指定首选服务。默认的「自动」模式无需密钥。
+
+| 模式 | 图源尝试顺序 |
+| --- | --- |
+| 街道 | 高德（中国大陆）→ Google → MapTiler（已配置时）→ Esri → OpenStreetMap |
+| 卫星 | 高德卫星（中国大陆）→ Google 卫星 → [USGS 航拍](https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer)（美国）→ MapTiler 卫星（已配置时）→ 街道图源 |
+
+每次先加载中心瓦片。中心加载失败、收到已知的空白占位图，或大面积瓦片缺失时，整幅地图切换到下一图源。右上角会提示实际使用的图源，可以点「重试」恢复首选服务。切换不会修改所选经纬度或向 iPhone 写入位置。
+
+按 `⌘,`，在「MapTiler」页签粘贴[自己的 API 密钥](https://cloud.maptiler.com/account/keys/)，即可启用街道图、卫星图和备用搜索。密钥保存在 macOS 钥匙串，可在同一页面替换或移除。请求计入你的 [MapTiler 账户用量](https://www.maptiler.com/cloud/pricing/)。MapTiler 瓦片仅缓存在内存中。其他图源的有效瓦片默认在 `~/Library/Caches/iOS Location/tiles/` 复用 7 天，服务端指定 `no-store` 时不写盘。
 
 ## 地点搜索与代理
 
@@ -47,9 +60,19 @@
 | 手动代理 | 填入 `127.0.0.1:7890`、`http://127.0.0.1:7890` 或 `socks5://127.0.0.1:7890` 等地址。请按实际端口填写。支持 HTTP、HTTPS 和 SOCKS5，不接受内嵌账号密码。代理失败时不会回退到直连。 |
 | 直连 | 跳过应用内的系统代理和环境代理设置。 |
 
-「测试连接」使用当前填写的配置检查搜索服务的 `/status`，不会发送搜索词或改动已保存的设置。点「保存」后，新请求立即生效。配置写入 `~/Library/Application Support/iOS Location/proxy.json`。搜索超时时可以直接点「代理设置」调整并「保存并重试」。
+「测试连接」使用当前填写的配置检查 Nominatim 的 `/status`，不会查询其他服务、发送搜索词或改动已保存的设置。点「保存」后，新请求立即生效。配置写入 `~/Library/Application Support/iOS Location/proxy.json`。搜索超时时可以直接点「代理设置」调整并「保存并重试」。
 
-输入经纬度可在本地跳转。地名搜索在按回车后才会提交，默认由 [OpenStreetMap Nominatim](https://operations.osmfoundation.org/policies/nominatim/) 提供，请勿输入敏感地址。搜索和连接测试共用每秒一次的请求上限。自建兼容服务可通过启动环境变量 `IOS_LOCATION_NOMINATIM_URL` 指定服务根地址。
+输入经纬度可在本地跳转。地名搜索在按回车后提交给 [Nominatim](https://operations.osmfoundation.org/policies/nominatim/)。超时、出错或无结果时，依次尝试已配置的 MapTiler 和 [Photon](https://github.com/komoot/photon)，总时限 12 秒。结果下方标注来源，请核对街名后再选点。可以在「代理设置」中关闭「启用备用搜索服务」，避免将查询转交给其他服务。请勿在公共服务中输入敏感地址。
+
+Nominatim 搜索和连接测试共用每秒一次的上限。Photon 公共实例仅适合偶尔查询。[OpenStreetMap 公共瓦片](https://operations.osmfoundation.org/policies/tiles/) 仅按可见区域加载，不用于批量下载。高频使用请自建服务，可用以下启动环境变量指定兼容服务的根地址。
+
+| 变量 | 请求路径与行为 |
+| --- | --- |
+| `IOS_LOCATION_NOMINATIM_URL` | 请求 `/search` 和 `/status`。自定义主服务默认关闭所有公共备用搜索，即便已配置 MapTiler。 |
+| `IOS_LOCATION_PHOTON_URL` | 请求 `/api/`。与自定义主服务同时指定时，仅使用该 Photon 作为备选。 |
+| `IOS_LOCATION_OSM_URL` | 请求 `/{z}/{x}/{y}.png`，与公共图源分开缓存。 |
+
+区域判断使用 [Natural Earth v5.1.2](https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_50m_admin_0_countries.geojson) 的 [公有领域](https://www.naturalearthdata.com/about/terms-of-use/) 1:50m 边界数据，提取 CHN 和 USA 外环并保留四位小数，仅用作图源及投影选择的近似范围。MapTiler 图层使用[官方标志](https://api.maptiler.com/resources/logo.svg)及[署名](https://www.maptiler.com/copyright/)。
 
 ## 前置依赖
 
