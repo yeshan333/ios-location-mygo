@@ -124,14 +124,244 @@ func (msgs Messages) SearchEmpty() string {
 	return Catalog.Format(msgs.locale, "searchEmpty", nil)
 }
 
-// SearchFailed says "Search failed: {detail}"
+// SearchTimeout says "Search timed out. Check your network or proxy settings."
 // in the language the app shows.
-func SearchFailed(detail string) string { return In(i18n.Locale()).SearchFailed(detail) }
+func SearchTimeout() string { return In(i18n.Locale()).SearchTimeout() }
 
-// SearchFailed says "Search failed: {detail}"
+// SearchTimeout says "Search timed out. Check your network or proxy settings."
 // in the language of msgs.
-func (msgs Messages) SearchFailed(detail string) string {
-	return Catalog.Format(msgs.locale, "searchFailed", map[string]any{"detail": detail})
+func (msgs Messages) SearchTimeout() string {
+	return Catalog.Format(msgs.locale, "searchTimeout", nil)
+}
+
+// SearchUnavailable says "Cannot reach the search service. Check your network and proxy address."
+// in the language the app shows.
+func SearchUnavailable() string { return In(i18n.Locale()).SearchUnavailable() }
+
+// SearchUnavailable says "Cannot reach the search service. Check your network and proxy address."
+// in the language of msgs.
+func (msgs Messages) SearchUnavailable() string {
+	return Catalog.Format(msgs.locale, "searchUnavailable", nil)
+}
+
+// SearchRateLimited says "Too many searches. Try again later."
+// in the language the app shows.
+func SearchRateLimited() string { return In(i18n.Locale()).SearchRateLimited() }
+
+// SearchRateLimited says "Too many searches. Try again later."
+// in the language of msgs.
+func (msgs Messages) SearchRateLimited() string {
+	return Catalog.Format(msgs.locale, "searchRateLimited", nil)
+}
+
+// SearchHTTPError says "The search service returned HTTP {code}. Try again later."
+// in the language the app shows.
+func SearchHTTPError(code string) string { return In(i18n.Locale()).SearchHTTPError(code) }
+
+// SearchHTTPError says "The search service returned HTTP {code}. Try again later."
+// in the language of msgs.
+func (msgs Messages) SearchHTTPError(code string) string {
+	return Catalog.Format(msgs.locale, "searchHTTPError", map[string]any{"code": code})
+}
+
+// SearchBadResponse says "The search service returned an invalid response. Try again later."
+// in the language the app shows.
+func SearchBadResponse() string { return In(i18n.Locale()).SearchBadResponse() }
+
+// SearchBadResponse says "The search service returned an invalid response. Try again later."
+// in the language of msgs.
+func (msgs Messages) SearchBadResponse() string {
+	return Catalog.Format(msgs.locale, "searchBadResponse", nil)
+}
+
+// SearchRetry says "Retry"
+// in the language the app shows.
+func SearchRetry() string { return In(i18n.Locale()).SearchRetry() }
+
+// SearchRetry says "Retry"
+// in the language of msgs.
+func (msgs Messages) SearchRetry() string {
+	return Catalog.Format(msgs.locale, "searchRetry", nil)
+}
+
+// ProxyTitle says "Proxy Settings"
+// in the language the app shows.
+func ProxyTitle() string { return In(i18n.Locale()).ProxyTitle() }
+
+// ProxyTitle says "Proxy Settings"
+// in the language of msgs.
+func (msgs Messages) ProxyTitle() string {
+	return Catalog.Format(msgs.locale, "proxyTitle", nil)
+}
+
+// ProxyScope says "Applies to search and maps only. Your iPhone connection stays unchanged."
+// in the language the app shows.
+func ProxyScope() string { return In(i18n.Locale()).ProxyScope() }
+
+// ProxyScope says "Applies to search and maps only. Your iPhone connection stays unchanged."
+// in the language of msgs.
+func (msgs Messages) ProxyScope() string {
+	return Catalog.Format(msgs.locale, "proxyScope", nil)
+}
+
+// ProxyAuto says "Automatic"
+// in the language the app shows.
+func ProxyAuto() string { return In(i18n.Locale()).ProxyAuto() }
+
+// ProxyAuto says "Automatic"
+// in the language of msgs.
+func (msgs Messages) ProxyAuto() string {
+	return Catalog.Format(msgs.locale, "proxyAuto", nil)
+}
+
+// ProxyManual says "Manual"
+// in the language the app shows.
+func ProxyManual() string { return In(i18n.Locale()).ProxyManual() }
+
+// ProxyManual says "Manual"
+// in the language of msgs.
+func (msgs Messages) ProxyManual() string {
+	return Catalog.Format(msgs.locale, "proxyManual", nil)
+}
+
+// ProxyDirect says "Direct"
+// in the language the app shows.
+func ProxyDirect() string { return In(i18n.Locale()).ProxyDirect() }
+
+// ProxyDirect says "Direct"
+// in the language of msgs.
+func (msgs Messages) ProxyDirect() string {
+	return Catalog.Format(msgs.locale, "proxyDirect", nil)
+}
+
+// ProxyResolving says "Reading proxy settings…"
+// in the language the app shows.
+func ProxyResolving() string { return In(i18n.Locale()).ProxyResolving() }
+
+// ProxyResolving says "Reading proxy settings…"
+// in the language of msgs.
+func (msgs Messages) ProxyResolving() string {
+	return Catalog.Format(msgs.locale, "proxyResolving", nil)
+}
+
+// ProxyRoute says "Search route · {route}"
+// in the language the app shows.
+func ProxyRoute(route string) string { return In(i18n.Locale()).ProxyRoute(route) }
+
+// ProxyRoute says "Search route · {route}"
+// in the language of msgs.
+func (msgs Messages) ProxyRoute(route string) string {
+	return Catalog.Format(msgs.locale, "proxyRoute", map[string]any{"route": route})
+}
+
+// ProxyAutoHint says "Uses macOS proxy settings unless proxy environment variables are set at launch."
+// in the language the app shows.
+func ProxyAutoHint() string { return In(i18n.Locale()).ProxyAutoHint() }
+
+// ProxyAutoHint says "Uses macOS proxy settings unless proxy environment variables are set at launch."
+// in the language of msgs.
+func (msgs Messages) ProxyAutoHint() string {
+	return Catalog.Format(msgs.locale, "proxyAutoHint", nil)
+}
+
+// ProxyAddress says "Proxy address"
+// in the language the app shows.
+func ProxyAddress() string { return In(i18n.Locale()).ProxyAddress() }
+
+// ProxyAddress says "Proxy address"
+// in the language of msgs.
+func (msgs Messages) ProxyAddress() string {
+	return Catalog.Format(msgs.locale, "proxyAddress", nil)
+}
+
+// ProxyManualHint says "Supports HTTP, HTTPS and SOCKS5. A host and port alone use HTTP."
+// in the language the app shows.
+func ProxyManualHint() string { return In(i18n.Locale()).ProxyManualHint() }
+
+// ProxyManualHint says "Supports HTTP, HTTPS and SOCKS5. A host and port alone use HTTP."
+// in the language of msgs.
+func (msgs Messages) ProxyManualHint() string {
+	return Catalog.Format(msgs.locale, "proxyManualHint", nil)
+}
+
+// ProxyDirectHint says "Connect to search and map services without using system or environment proxies."
+// in the language the app shows.
+func ProxyDirectHint() string { return In(i18n.Locale()).ProxyDirectHint() }
+
+// ProxyDirectHint says "Connect to search and map services without using system or environment proxies."
+// in the language of msgs.
+func (msgs Messages) ProxyDirectHint() string {
+	return Catalog.Format(msgs.locale, "proxyDirectHint", nil)
+}
+
+// ProxyInvalid says "Enter a proxy address and port, such as http://127.0.0.1:7890. Omit usernames and passwords."
+// in the language the app shows.
+func ProxyInvalid() string { return In(i18n.Locale()).ProxyInvalid() }
+
+// ProxyInvalid says "Enter a proxy address and port, such as http://127.0.0.1:7890. Omit usernames and passwords."
+// in the language of msgs.
+func (msgs Messages) ProxyInvalid() string {
+	return Catalog.Format(msgs.locale, "proxyInvalid", nil)
+}
+
+// ProxySaveFailed says "Could not save proxy settings. Check the app data folder permissions."
+// in the language the app shows.
+func ProxySaveFailed() string { return In(i18n.Locale()).ProxySaveFailed() }
+
+// ProxySaveFailed says "Could not save proxy settings. Check the app data folder permissions."
+// in the language of msgs.
+func (msgs Messages) ProxySaveFailed() string {
+	return Catalog.Format(msgs.locale, "proxySaveFailed", nil)
+}
+
+// ProxyCheck says "Test Connection"
+// in the language the app shows.
+func ProxyCheck() string { return In(i18n.Locale()).ProxyCheck() }
+
+// ProxyCheck says "Test Connection"
+// in the language of msgs.
+func (msgs Messages) ProxyCheck() string {
+	return Catalog.Format(msgs.locale, "proxyCheck", nil)
+}
+
+// ProxyChecking says "Checking connection…"
+// in the language the app shows.
+func ProxyChecking() string { return In(i18n.Locale()).ProxyChecking() }
+
+// ProxyChecking says "Checking connection…"
+// in the language of msgs.
+func (msgs Messages) ProxyChecking() string {
+	return Catalog.Format(msgs.locale, "proxyChecking", nil)
+}
+
+// ProxyConnected says "Search service connected · {ms} ms"
+// in the language the app shows.
+func ProxyConnected(ms string) string { return In(i18n.Locale()).ProxyConnected(ms) }
+
+// ProxyConnected says "Search service connected · {ms} ms"
+// in the language of msgs.
+func (msgs Messages) ProxyConnected(ms string) string {
+	return Catalog.Format(msgs.locale, "proxyConnected", map[string]any{"ms": ms})
+}
+
+// ProxySaved says "Proxy settings applied"
+// in the language the app shows.
+func ProxySaved() string { return In(i18n.Locale()).ProxySaved() }
+
+// ProxySaved says "Proxy settings applied"
+// in the language of msgs.
+func (msgs Messages) ProxySaved() string {
+	return Catalog.Format(msgs.locale, "proxySaved", nil)
+}
+
+// ProxySaveRetry says "Save and Retry"
+// in the language the app shows.
+func ProxySaveRetry() string { return In(i18n.Locale()).ProxySaveRetry() }
+
+// ProxySaveRetry says "Save and Retry"
+// in the language of msgs.
+func (msgs Messages) ProxySaveRetry() string {
+	return Catalog.Format(msgs.locale, "proxySaveRetry", nil)
 }
 
 // JumpedCoord says "Jumped to coordinates"

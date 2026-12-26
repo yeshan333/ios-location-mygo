@@ -37,6 +37,20 @@
 - **离线收藏与快捷键**：
   - 收藏夹保存在 `~/Library/Application Support/iOS Location/favorites.json`，支持 `⌘K` 聚焦搜索、`⌘\` 收起/展开控制面板查看全屏地图。
 
+## 地点搜索与代理
+
+点击控制面板顶部的齿轮，或按 `⌘,` 打开「代理设置」。这里的设置只影响地点搜索和地图加载。iPhone 发现、配对和定位连接保持原有方式。
+
+| 模式 | 连接方式 |
+| --- | --- |
+| 自动（默认） | 从 Finder 启动时跟随 macOS 系统代理和例外规则。若启动进程设置了代理环境变量，MyGo 优先使用环境配置。面板会显示搜索服务的连接地址或「直连」。 |
+| 手动代理 | 填入 `127.0.0.1:7890`、`http://127.0.0.1:7890` 或 `socks5://127.0.0.1:7890` 等地址。请按实际端口填写。支持 HTTP、HTTPS 和 SOCKS5，不接受内嵌账号密码。代理失败时不会回退到直连。 |
+| 直连 | 跳过应用内的系统代理和环境代理设置。 |
+
+「测试连接」使用当前填写的配置检查搜索服务的 `/status`，不会发送搜索词或改动已保存的设置。点「保存」后，新请求立即生效。配置写入 `~/Library/Application Support/iOS Location/proxy.json`。搜索超时时可以直接点「代理设置」调整并「保存并重试」。
+
+输入经纬度可在本地跳转。地名搜索在按回车后才会提交，默认由 [OpenStreetMap Nominatim](https://operations.osmfoundation.org/policies/nominatim/) 提供，请勿输入敏感地址。搜索和连接测试共用每秒一次的请求上限。自建兼容服务可通过启动环境变量 `IOS_LOCATION_NOMINATIM_URL` 指定服务根地址。
+
 ## 前置依赖
 
 - macOS 13.0+（Apple Silicon / Intel）

@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strconv"
 	"sync"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 	"ios-location-mygo/locales"
@@ -167,7 +166,7 @@ const (
 	tileWorkers = 6
 )
 
-func NewTileManager(onReady func()) *TileManager {
+func NewTileManager(client *http.Client, onReady func()) *TileManager {
 	root := filepath.Join(os.TempDir(), "ios-location-tiles")
 	if cacheDir, err := os.UserCacheDir(); err == nil {
 		root = filepath.Join(cacheDir, "iOS Location", "tiles")
@@ -183,7 +182,6 @@ func NewTileManager(onReady func()) *TileManager {
 	}
 	tm.cond = sync.NewCond(&tm.mu)
 
-	client := &http.Client{Timeout: 10 * time.Second}
 	for range tileWorkers {
 		go tm.worker(client)
 	}

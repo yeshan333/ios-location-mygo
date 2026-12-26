@@ -25,6 +25,7 @@ var (
 	icSun       = svgIcon(`<circle cx="12" cy="12" r="4"/><path d="M12 2v2.2M12 19.8V22M4.93 4.93l1.56 1.56M17.51 17.51l1.56 1.56M2 12h2.2M19.8 12H22M4.93 19.07l1.56-1.56M17.51 6.49l1.56-1.56"/>`)
 	icMoon      = svgIcon(`<path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/>`)
 	icSidebar   = svgIcon(`<rect x="3" y="4" width="18" height="16" rx="3"/><line x1="9" y1="4" x2="9" y2="20"/>`)
+	icSettings  = svgIcon(`<circle cx="12" cy="12" r="3.2"/><path d="M9.5 4l.6-2h3.8l.6 2 2.2 1.3 2.1-.5 1.9 3.3-1.5 1.6v4.6l1.5 1.6-1.9 3.3-2.1-.5-2.2 1.3-.6 2h-3.8l-.6-2-2.2-1.3-2.1.5-1.9-3.3 1.5-1.6V9.7L3.3 8.1l1.9-3.3 2.1.5z"/>`)
 	icWifi      = svgIcon(`<path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor" stroke="none"/>`)
 	icUSB       = svgIcon(`<path d="M12 2v14"/><path d="M9 5l3-3 3 3"/><path d="M12 12l5-3v-2"/><path d="M12 14l-5-3V9"/><circle cx="12" cy="19" r="2.5"/>`)
 	icOffline   = svgIcon(`<circle cx="12" cy="12" r="8"/><line x1="6.3" y1="6.3" x2="17.7" y2="17.7"/>`)
@@ -64,7 +65,7 @@ var presetCities = []presetCity{
 
 type nativeApp struct {
 	svc     *SpooferService
-	win     *mygo.Window
+	win     interface{ Update(func()) }
 	tiles   *TileManager
 	appIcon *ui.Bitmap
 
@@ -99,9 +100,10 @@ type nativeApp struct {
 	searchQuery   string
 	searchHandle  ui.Handle
 	searchOpen    bool
-	searchBusy    bool
+	searchCancel  context.CancelFunc
 	searchResults []SearchResult
-	searchErr     string
+	searchErr     error
+	proxyDialog   *proxyDialog
 	copiedUntil   time.Time
 	pendingToast  string
 }
@@ -118,7 +120,7 @@ func newNativeApp(svc *SpooferService) *nativeApp {
 		state:   svc.GetState(),
 		pairing: svc.GetPairingState(),
 	}
-	a.tiles = NewTileManager(func() {
+	a.tiles = NewTileManager(svc.network.client, func() {
 		a.invalidate()
 	})
 	svc.SetOnChange(func() {
@@ -305,33 +307,44 @@ func (a *nativeApp) clearLocation() {
 	}()
 }
 
+func (a *nativeApp) clearSearch() {
+	if a.searchCancel != nil {
+		a.searchCancel()
+		a.searchCancel = nil
+	}
+	a.searchOpen = false
+	a.searchErr = nil
+	a.searchResults = nil
+}
+
 func (a *nativeApp) runSearch(query string) {
+	a.clearSearch()
 	q := strings.TrimSpace(query)
 	if q == "" {
 		return
 	}
+	ctx, cancel := context.WithCancel(context.Background())
+	a.searchCancel = cancel
 	a.searchOpen = true
-	a.searchBusy = true
-	a.searchErr = ""
-	a.searchResults = nil
+	w := a.win
 	go func() {
-		items, err := a.svc.SearchPlace(context.Background(), q)
-		if w := a.win; w != nil {
-			w.Update(func() {
-				a.searchBusy = false
-				if err != nil {
-					a.searchErr = locales.SearchFailed(err.Error())
-					return
-				}
-				if len(items) == 1 && items[0].Direct {
-					a.jumpToWGS(items[0].Latitude, items[0].Longitude, 15)
-					a.searchOpen = false
-					a.pendingToast = locales.JumpedCoord()
-					return
-				}
-				a.searchResults = items
-			})
-		}
+		items, err := a.svc.SearchPlace(ctx, q)
+		w.Update(func() {
+			// A newer submission or an edit can arrive before this UI callback.
+			if ctx.Err() != nil {
+				return
+			}
+			cancel()
+			a.searchCancel = nil
+			a.searchErr = err
+			if len(items) == 1 && items[0].Direct {
+				a.jumpToWGS(items[0].Latitude, items[0].Longitude, 15)
+				a.searchOpen = false
+				a.pendingToast = locales.JumpedCoord()
+				return
+			}
+			a.searchResults = items
+		})
 	}()
 }
 
@@ -498,6 +511,7 @@ func (a *nativeApp) view(c *ui.Context) {
 
 		// 7. iOS 27+ Wi-Fi RemotePairing Modal
 		a.buildPairingDialog(c, pal)
+		a.buildProxyDialog(c, pal)
 	})
 }
 
@@ -620,7 +634,7 @@ func (a *nativeApp) buildMapCanvas(c *ui.Context, pal palette) {
 				if ev.Button != 0 {
 					return false
 				}
-				a.searchOpen = false
+				a.clearSearch()
 				a.dragging = true
 				a.dragMoved = false
 				a.dragStart = ui.Point{X: ev.X, Y: ev.Y}
@@ -724,6 +738,18 @@ func (a *nativeApp) buildInspector(c *ui.Context, pal palette) {
 					a.svc.SetLocale(next)
 					a.invalidate()
 				}()
+			}
+
+			settings := ui.ButtonBase(c).Row().Size(26, 26).Radius(7).Center().Cursor(ui.CursorPointer).
+				Label(locales.ProxyTitle()).Tooltip(locales.ProxyTitle() + "  ⌘,")
+			if settings.Hovered() {
+				settings.Background(pal.surfaceHover)
+			}
+			settings.Children(func() {
+				ui.Icon(c, icSettings).Size(15, 15).TextColor(pal.textSub)
+			})
+			if settings.Clicked() {
+				a.openProxySettings()
 			}
 
 			// Theme toggle
@@ -930,10 +956,8 @@ func (a *nativeApp) buildSearchSection(c *ui.Context, pal palette) {
 			Bind(&a.searchHandle).
 			Placeholder(locales.SearchPlaceholder()).
 			Height(34).Radius(10).Background(pal.inputBg).Border(1, pal.divider).FontSize(12.5)
-		if sf.Changed() && strings.TrimSpace(a.searchQuery) == "" {
-			a.searchOpen = false
-			a.searchResults = nil
-			a.searchErr = ""
+		if sf.Changed() {
+			a.clearSearch()
 		}
 		if sf.Submitted() {
 			a.runSearch(a.searchQuery)
@@ -942,15 +966,23 @@ func (a *nativeApp) buildSearchSection(c *ui.Context, pal palette) {
 		if a.searchOpen {
 			ui.Column(c).Padding(4).Gap(2).Radius(11).
 				Background(pal.cardBg).Border(1, pal.panelBorder).Children(func() {
-				if a.searchBusy {
+				if a.searchCancel != nil {
 					ui.Box(c).Padding(8, 10).Children(func() {
 						ui.Text(c, locales.Searching()).FontSize(12).TextColor(pal.muted)
 					})
 					return
 				}
-				if a.searchErr != "" {
-					ui.Box(c).Padding(8, 10).Children(func() {
-						ui.Text(c, a.searchErr).FontSize(11.5).TextColor(pal.red)
+				if a.searchErr != nil {
+					ui.Column(c).Padding(8, 9).Gap(8).Children(func() {
+						ui.Text(c, networkErrorText(a.searchErr)).FontSize(12).TextColor(pal.text)
+						ui.Row(c).Gap(7).Children(func() {
+							if actionButton(c, pal, locales.ProxyTitle(), false).Clicked() {
+								a.openProxySettings()
+							}
+							if actionButton(c, pal, locales.SearchRetry(), true).Clicked() {
+								a.runSearch(a.searchQuery)
+							}
+						})
 					})
 					return
 				}
@@ -978,8 +1010,13 @@ func (a *nativeApp) buildSearchSection(c *ui.Context, pal palette) {
 					})
 					if row.Clicked() {
 						a.jumpToWGS(it.Latitude, it.Longitude, 15)
-						a.searchOpen = false
+						a.clearSearch()
 					}
+				}
+				if ui.ButtonBase(c).Padding(5, 9).Cursor(ui.CursorPointer).Children(func() {
+					ui.Text(c, "© OpenStreetMap contributors").FontSize(10.5).TextColor(pal.muted)
+				}).Clicked() {
+					c.OpenURL("https://www.openstreetmap.org/copyright")
 				}
 			})
 		}

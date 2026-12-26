@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"math"
-	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
@@ -22,6 +21,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/i18n"
 	"ios-location-mygo/locales"
 )
 
@@ -104,6 +104,7 @@ type SearchResult struct {
 type SpooferService struct {
 	mu         sync.Mutex
 	dataDir    string
+	network    *mapNetwork
 	onChange   func()
 	state      SpooferState
 	active     *exec.Cmd
@@ -133,6 +134,7 @@ func (s *SpooferService) notifyChange() {
 
 func NewSpooferService() *SpooferService {
 	return &SpooferService{
+		network:   newMapNetwork(),
 		state:     SpooferState{Logs: []string{}},
 		pairState: PairingState{Status: "idle"},
 		devices:   make(map[string]Device),
@@ -150,6 +152,7 @@ func (s *SpooferService) InitDataDir() {
 	if dir != "" {
 		_ = os.MkdirAll(dir, 0o755)
 	}
+	s.network.load(dir)
 	s.mu.Lock()
 	s.dataDir = dir
 	s.mu.Unlock()
@@ -165,7 +168,7 @@ func normalizeLocale(tag string) string {
 
 // GetLocale returns the active app language ("zh-Hans" or "en").
 func (s *SpooferService) GetLocale() string {
-	return normalizeLocale(mygo.App.Locale())
+	return normalizeLocale(i18n.Locale())
 }
 
 // SetLocale switches the app language (including native macOS menus) and persists it.
@@ -960,40 +963,28 @@ func (s *SpooferService) SearchPlace(ctx context.Context, query string) ([]Searc
 		}}, nil
 	}
 
-	cctx, cancel := context.WithTimeout(ctx, 8*time.Second)
-	defer cancel()
-
 	acceptLang := "en,zh-CN"
 	if s.GetLocale() == "zh-Hans" {
 		acceptLang = "zh-CN,en"
 	}
-	endpoint := "https://nominatim.openstreetmap.org/search?format=json&limit=6&accept-language=" + acceptLang + "&q=" + url.QueryEscape(q)
-	req, err := http.NewRequestWithContext(cctx, http.MethodGet, endpoint, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", "iOS-Location-MyGo/0.1 (local desktop utility)")
-
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
+	path := "/search?format=json&limit=6&accept-language=" + acceptLang + "&q=" + url.QueryEscape(q)
 	var raw []struct {
 		DisplayName string `json:"display_name"`
 		Lat         string `json:"lat"`
 		Lon         string `json:"lon"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
+	if err := s.network.getJSON(ctx, s.network.client, path, &raw); err != nil {
 		return nil, err
+	}
+	if raw == nil {
+		return nil, errBadResponse
 	}
 
 	results := make([]SearchResult, 0, len(raw))
 	for _, it := range raw {
 		lat, err1 := strconv.ParseFloat(it.Lat, 64)
 		lng, err2 := strconv.ParseFloat(it.Lon, 64)
-		if err1 != nil || err2 != nil {
+		if err1 != nil || err2 != nil || validateCoords(lat, lng) != nil {
 			continue
 		}
 		parts := strings.Split(it.DisplayName, ",")
@@ -1016,6 +1007,9 @@ func (s *SpooferService) SearchPlace(ctx context.Context, query string) ([]Searc
 			Latitude:  lat,
 			Longitude: lng,
 		})
+	}
+	if len(raw) > 0 && len(results) == 0 {
+		return nil, errBadResponse
 	}
 	return results, nil
 }

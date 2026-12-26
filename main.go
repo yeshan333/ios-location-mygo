@@ -8,9 +8,11 @@ import (
 	"ios-location-mygo/locales"
 )
 
+const appVersion = "0.2.1"
+
 func main() {
 	mygo.App.SetName("iOS Location")
-	mygo.App.SetVersion("0.2.0")
+	mygo.App.SetVersion(appVersion)
 
 	svc := NewSpooferService()
 	app := newNativeApp(svc)
@@ -34,7 +36,25 @@ func main() {
 
 	mygo.App.WhenReady(func() {
 		svc.InitDataDir()
+		settings := &mygo.MenuItem{
+			Label:       locales.ProxyTitle() + "…",
+			Accelerator: "Cmd+,",
+			Click: func(_ *mygo.MenuItem, w *mygo.Window) {
+				if w != nil {
+					w.Update(app.openProxySettings)
+				}
+			},
+		}
+		mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
+			{Role: mygo.RoleAppMenu, Submenu: []*mygo.MenuItem{
+				{Role: mygo.RoleAbout}, mygo.Separator(), settings, mygo.Separator(),
+				{Role: mygo.RoleServices}, mygo.Separator(), {Role: mygo.RoleHide},
+				{Role: mygo.RoleHideOthers}, {Role: mygo.RoleUnhide}, mygo.Separator(), {Role: mygo.RoleQuit},
+			}},
+			{Role: mygo.RoleFileMenu}, {Role: mygo.RoleEditMenu}, {Role: mygo.RoleViewMenu}, {Role: mygo.RoleWindowMenu},
+		}))
 		mygo.App.OnLocaleChanged(func(tag string) {
+			settings.SetLabel(locales.ProxyTitle() + "…")
 			app.invalidate()
 		})
 		openMainWindow()
