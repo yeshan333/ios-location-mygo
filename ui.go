@@ -927,6 +927,7 @@ func (a *nativeApp) buildSearchSection(c *ui.Context, pal palette) {
 	ui.Column(c).Gap(5).Children(func() {
 		sf := ui.SearchField(c, &a.searchQuery).
 			Bind(&a.searchHandle).
+			Label(locales.SearchPlaceholder()).
 			Placeholder(locales.SearchPlaceholder()).
 			Height(34).Radius(10).Background(pal.inputBg).Border(1, pal.divider).FontSize(12.5)
 		if sf.Changed() {
@@ -961,11 +962,19 @@ func (a *nativeApp) buildSearchSection(c *ui.Context, pal palette) {
 				}
 				if len(a.searchResults) == 0 {
 					ui.Box(c).Padding(8, 10).Children(func() {
-						ui.Text(c, locales.SearchEmpty()).FontSize(12).TextColor(pal.muted)
+						message := locales.SearchEmpty()
+						if parsePostalQuery(a.searchQuery).code != "" {
+							message = locales.PostalEmpty()
+						}
+						ui.Text(c, message).FontSize(12).TextColor(pal.muted)
 					})
 					return
 				}
-				if missingStreetName(a.searchQuery, a.searchResults) {
+				if a.searchResults[0].PostalCode != "" {
+					ui.Box(c).Padding(5, 9).Children(func() {
+						ui.Text(c, locales.PostalHint()).FontSize(11.5).FontWeight(550).TextColor(pal.text)
+					})
+				} else if missingStreetName(a.searchQuery, a.searchResults) {
 					ui.Box(c).Padding(5, 9).Children(func() {
 						ui.Text(c, locales.SearchPartial()).FontSize(11.5).FontWeight(550).TextColor(pal.text)
 					})
@@ -985,9 +994,21 @@ func (a *nativeApp) buildSearchSection(c *ui.Context, pal palette) {
 							ui.Text(c, it.Name).FontSize(12).FontWeight(550).TextColor(pal.text)
 							ui.Text(c, sub).FontSize(10.5).TextColor(pal.muted)
 						})
+						if it.CountryCode != "" {
+							ui.Box(c).Padding(2, 6).Radius(5).Background(pal.surface).Children(func() {
+								ui.Text(c, it.CountryCode).FontSize(10.5).FontWeight(650).TextColor(pal.textSub)
+							})
+						}
 					})
 					if row.Clicked() {
-						a.jumpToWGS(it.Latitude, it.Longitude, 15)
+						if it.PostalCode != "" {
+							// Frame the area even when coming from a highly zoomed-in map.
+							a.zoom = 13
+							a.jumpToWGS(it.Latitude, it.Longitude, a.zoom)
+							a.pendingToast = locales.PostalSelected(it.PostalCode)
+						} else {
+							a.jumpToWGS(it.Latitude, it.Longitude, 15)
+						}
 						a.clearSearch()
 						return
 					}

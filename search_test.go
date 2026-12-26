@@ -179,7 +179,7 @@ func TestMapTilerRequestsDoNotExposeKeyOnFailure(t *testing.T) {
 		}
 		return nil, errors.New("offline")
 	})
-	_, lookupErr := n.searchGeoJSON(t.Context(), mapTilerAPI+"/geocoding/test.json?key="+key, "MapTiler")
+	_, lookupErr := n.searchGeoJSON(t.Context(), mapTilerAPI+"/geocoding/test.json?key="+key, "MapTiler", postalQuery{})
 	_, tileErr := n.loadTile(t.Context(), t.TempDir(), tileKey{layer: LayerMapTiler, z: 5, x: 10, y: 10})
 	for _, err := range []error{lookupErr, tileErr} {
 		if err == nil || strings.Contains(err.Error(), key) || strings.Contains(networkErrorText(err), key) {

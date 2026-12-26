@@ -91,12 +91,14 @@ type Favorite struct {
 
 // SearchResult is a geocoding match returned to the map UI.
 type SearchResult struct {
-	Source    string  `json:"source,omitempty"`
-	Name      string  `json:"name"`
-	Sub       string  `json:"sub"`
-	Latitude  float64 `json:"latitude"`
-	Longitude float64 `json:"longitude"`
-	Direct    bool    `json:"direct,omitempty"`
+	Source      string  `json:"source,omitempty"`
+	PostalCode  string  `json:"postalCode,omitempty"`
+	CountryCode string  `json:"countryCode,omitempty"`
+	Name        string  `json:"name"`
+	Sub         string  `json:"sub"`
+	Latitude    float64 `json:"latitude"`
+	Longitude   float64 `json:"longitude"`
+	Direct      bool    `json:"direct,omitempty"`
 }
 
 // SpooferService exposes iOS device discovery, location simulation, favorites,

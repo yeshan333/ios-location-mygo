@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -19,15 +20,19 @@ func (n *mapNetwork) search(ctx context.Context, q, locale string) ([]SearchResu
 	if settings.Mode == "" {
 		return nil, errInvalidProxy
 	}
+	postal := parsePostalQuery(q)
+	if postal.code != "" {
+		q = postal.code
+	}
 	key := n.mapTilerKey()
 	useTiler := key != "" && n.baseURL == defaultNominatim
 	if settings.SingleSearch || (!useTiler && n.photonURL == "") {
-		return n.nominatim(ctx, q, locale)
+		return n.nominatim(ctx, q, locale, postal)
 	}
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
 	primary, stop := context.WithTimeout(ctx, 5*time.Second)
-	items, firstErr := n.nominatim(primary, q, locale)
+	items, firstErr := n.nominatim(primary, q, locale, postal)
 	stop()
 	if len(items) != 0 || errors.Is(firstErr, errInvalidProxy) {
 		return items, firstErr
@@ -58,9 +63,20 @@ func (n *mapNetwork) search(ctx context.Context, q, locale string) ([]SearchResu
 				lang = "zh"
 			}
 			endpoint = mapTilerAPI + "/geocoding/" + url.PathEscape(q) + ".json?limit=6&autocomplete=false&language=" + lang + "&key=" + url.QueryEscape(key)
+			if postal.code != "" {
+				endpoint += "&types=postal_code"
+				if postal.country != "" {
+					endpoint += "&country=" + strings.ToLower(postal.country)
+				}
+			}
+		} else if postal.code != "" {
+			endpoint = n.photonURL + "/structured?limit=6&postcode=" + url.QueryEscape(postal.code)
+			if postal.country != "" {
+				endpoint += "&countrycode=" + postal.country
+			}
 		}
 		attempt, stop := context.WithTimeout(ctx, 3500*time.Millisecond)
-		results, err := n.searchGeoJSON(attempt, endpoint, source)
+		results, err := n.searchGeoJSON(attempt, endpoint, source, postal)
 		stop()
 		if err == nil {
 			if len(results) != 0 {
@@ -102,16 +118,29 @@ func missingStreetName(query string, results []SearchResult) bool {
 	return false
 }
 
-func (n *mapNetwork) nominatim(ctx context.Context, q, locale string) ([]SearchResult, error) {
+func (n *mapNetwork) nominatim(ctx context.Context, q, locale string, postal postalQuery) ([]SearchResult, error) {
 	acceptLang := "en,zh-CN"
 	if locale == "zh-Hans" {
 		acceptLang = "zh-CN,en"
 	}
-	path := "/search?format=json&limit=6&accept-language=" + acceptLang + "&q=" + url.QueryEscape(q)
+	path := "/search?format=json&limit=6&accept-language=" + acceptLang
+	if postal.code != "" {
+		path += "&postalcode=" + url.QueryEscape(postal.code) + "&addressdetails=1"
+		if postal.country != "" {
+			path += "&countrycodes=" + strings.ToLower(postal.country)
+		}
+	} else {
+		path += "&q=" + url.QueryEscape(q)
+	}
 	var raw []struct {
 		DisplayName string `json:"display_name"`
 		Lat         string `json:"lat"`
 		Lon         string `json:"lon"`
+		Type        string `json:"type"`
+		Address     struct {
+			Postcode, City, Town, Village string
+			CountryCode                   string `json:"country_code"`
+		} `json:"address"`
 	}
 	if err := n.getJSON(ctx, n.client, path, &raw); err != nil {
 		return nil, err
@@ -121,10 +150,22 @@ func (n *mapNetwork) nominatim(ctx context.Context, q, locale string) ([]SearchR
 	}
 
 	results := make([]SearchResult, 0, len(raw))
+	valid := false
 	for _, it := range raw {
 		lat, err1 := strconv.ParseFloat(it.Lat, 64)
 		lng, err2 := strconv.ParseFloat(it.Lon, 64)
 		if err1 != nil || err2 != nil || validateCoords(lat, lng) != nil {
+			continue
+		}
+		valid = true
+		if postal.code != "" {
+			address := it.Address
+			code, _, _ := strings.Cut(it.DisplayName, ",")
+			code = cmp.Or(address.Postcode, code)
+			if (it.Type == "postcode" || it.Type == "postal_code") && postal.matches(code, address.CountryCode) {
+				city := cmp.Or(address.City, address.Town, address.Village)
+				results = postal.add(results, "Nominatim", address.CountryCode, city, it.DisplayName, lat, lng)
+			}
 			continue
 		}
 		parts := strings.Split(it.DisplayName, ",")
@@ -149,7 +190,7 @@ func (n *mapNetwork) nominatim(ctx context.Context, q, locale string) ([]SearchR
 			Longitude: lng,
 		})
 	}
-	if len(raw) > 0 && len(results) == 0 {
+	if len(raw) > 0 && !valid {
 		return nil, errBadResponse
 	}
 	return results, nil
@@ -160,6 +201,7 @@ func (n *mapNetwork) nominatim(ctx context.Context, q, locale string) ([]SearchR
 type placeFeature struct {
 	Text      string     `json:"text"`
 	PlaceName string     `json:"place_name"`
+	PlaceType []string   `json:"place_type"`
 	Center    []*float64 `json:"center"`
 	Geometry  struct {
 		Type        string          `json:"type"`
@@ -167,10 +209,13 @@ type placeFeature struct {
 	} `json:"geometry"`
 	Properties struct {
 		Name, Housenumber, Street, District, City, State, Country string
+		Postcode, Countrycode, Type                               string
+		OSMValue                                                  string `json:"osm_value"`
+		MapTilerCountry                                           string `json:"country_code"`
 	} `json:"properties"`
 }
 
-func (n *mapNetwork) searchGeoJSON(ctx context.Context, endpoint, source string) ([]SearchResult, error) {
+func (n *mapNetwork) searchGeoJSON(ctx context.Context, endpoint, source string, postal postalQuery) ([]SearchResult, error) {
 	var data struct {
 		Features []placeFeature `json:"features"`
 	}
@@ -181,6 +226,7 @@ func (n *mapNetwork) searchGeoJSON(ctx context.Context, endpoint, source string)
 		return nil, errBadResponse
 	}
 	var results []SearchResult
+	valid := false
 	for _, f := range data.Features {
 		var c []*float64
 		if source == "MapTiler" && len(f.Center) > 0 {
@@ -191,16 +237,34 @@ func (n *mapNetwork) searchGeoJSON(ctx context.Context, endpoint, source string)
 		if len(c) < 2 || c[0] == nil || c[1] == nil || validateCoords(*c[1], *c[0]) != nil {
 			continue
 		}
-		name, sub := f.label(source)
-		if name == "" {
-			continue
+		if postal.code != "" {
+			valid = true
+			props := f.Properties
+			if source == "MapTiler" {
+				code, sub := f.label(source)
+				code = cmp.Or(f.Text, code)
+				if slices.Contains(f.PlaceType, "postal_code") && postal.matches(code, props.MapTilerCountry) {
+					results = postal.add(results, source, props.MapTilerCountry, "", sub, *c[1], *c[0])
+				}
+			} else if props.OSMValue == "postcode" || props.OSMValue == "postal_code" || props.Type == "postcode" {
+				code := cmp.Or(props.Postcode, props.Name)
+				if postal.matches(code, props.Countrycode) {
+					results = postal.add(results, source, props.Countrycode, props.City, strings.Join([]string{props.District, props.State, props.Country}, ","), *c[1], *c[0])
+				}
+			}
+		} else {
+			name, sub := f.label(source)
+			if name == "" {
+				continue
+			}
+			valid = true
+			results = append(results, SearchResult{Source: source, Name: name, Sub: sub, Latitude: *c[1], Longitude: *c[0]})
 		}
-		results = append(results, SearchResult{Source: source, Name: name, Sub: sub, Latitude: *c[1], Longitude: *c[0]})
 		if len(results) == 6 {
 			break
 		}
 	}
-	if len(data.Features) > 0 && len(results) == 0 {
+	if len(data.Features) > 0 && !valid {
 		return nil, errBadResponse
 	}
 	return results, nil

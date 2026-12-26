@@ -2,7 +2,7 @@
   "name": "iOS Location",
   "slug": "ios-location",
   "identifier": "com.yeshan333.ioslocation",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "icon": "resources/icon.png",
   "i18n": {
     "dir": "locales",

@@ -50,6 +50,20 @@
 
 按 `⌘,`，在「MapTiler」页签粘贴[自己的 API 密钥](https://cloud.maptiler.com/account/keys/)，即可启用街道图、卫星图和备用搜索。密钥保存在 macOS 钥匙串，可在同一页面替换或移除。请求计入你的 [MapTiler 账户用量](https://www.maptiler.com/cloud/pricing/)。MapTiler 瓦片仅缓存在内存中。其他图源的有效瓦片默认在 `~/Library/Caches/iOS Location/tiles/` 复用 7 天，服务端指定 `no-store` 时不写盘。
 
+## 用邮编选点
+
+按 `⌘K`，输入邮编后按回车。选中结果会把地图移到邮区内的参考点，缩放到区域视图。邮编通常覆盖多处地址，请先核对国家和城市，再按需拖动地图、点击「锁定定位」。只搜索或选点不会改变 iPhone 的定位。
+
+| 输入示例 | 搜索行为 |
+| --- | --- |
+| `19121`、`100000` | 列出不同国家的同号邮编。五位数优先展示美国结果，六位数优先展示中国结果。 |
+| `US 19121`、`CN 100000` | 用两位国家代码限定范围，例如美国费城、中国北京。 |
+| `02108`、`02108-1234` | 保留前导零。单独输入美国 ZIP+4 时，只用前五位查邮区。 |
+| `SW1A 1AA`、`K1A 0B1`、`100-0001` | 识别英国、加拿大及日本的常见邮编格式，结果取决于服务覆盖。 |
+| `Clifford Street, Philadelphia, PA 19121` | 保留街道、城市和邮编，按完整地址查询。 |
+
+邮编查询沿用地点搜索的代理与备用服务设置。应用会核对邮编、结果类型和指定的国家代码，过滤不相符的地址和商户。
+
 ## 地点搜索与代理
 
 点击控制面板顶部的齿轮，或按 `⌘,` 打开「代理设置」。这里的设置只影响地点搜索和地图加载。iPhone 发现、配对和定位连接保持原有方式。
@@ -69,7 +83,7 @@ Nominatim 搜索和连接测试共用每秒一次的上限。Photon 公共实例
 | 变量 | 请求路径与行为 |
 | --- | --- |
 | `IOS_LOCATION_NOMINATIM_URL` | 请求 `/search` 和 `/status`。自定义主服务默认关闭所有公共备用搜索，即便已配置 MapTiler。 |
-| `IOS_LOCATION_PHOTON_URL` | 请求 `/api/`。与自定义主服务同时指定时，仅使用该 Photon 作为备选。 |
+| `IOS_LOCATION_PHOTON_URL` | 普通搜索请求 `/api/`，邮编查询请求 [`/structured`](https://github.com/komoot/photon/blob/master/docs/api-v1.md)。与自定义主服务同时指定时，仅使用该 Photon 作为备选。 |
 | `IOS_LOCATION_OSM_URL` | 请求 `/{z}/{x}/{y}.png`，与公共图源分开缓存。 |
 
 区域判断使用 [Natural Earth v5.1.2](https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_50m_admin_0_countries.geojson) 的 [公有领域](https://www.naturalearthdata.com/about/terms-of-use/) 1:50m 边界数据，提取 CHN 和 USA 外环并保留四位小数，仅用作图源及投影选择的近似范围。MapTiler 图层使用[官方标志](https://api.maptiler.com/resources/logo.svg)及[署名](https://www.maptiler.com/copyright/)。

@@ -8,7 +8,7 @@ import (
 	"ios-location-mygo/locales"
 )
 
-const appVersion = "0.3.0"
+const appVersion = "0.3.1"
 
 func main() {
 	mygo.App.SetName("iOS Location")

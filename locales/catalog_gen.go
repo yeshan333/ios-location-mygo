@@ -94,14 +94,44 @@ func (msgs Messages) NoDevice() string {
 	return Catalog.Format(msgs.locale, "noDevice", nil)
 }
 
-// SearchPlaceholder says "Search place or paste lat, lng"
+// SearchPlaceholder says "Place, postal code or coordinates"
 // in the language the app shows.
 func SearchPlaceholder() string { return In(i18n.Locale()).SearchPlaceholder() }
 
-// SearchPlaceholder says "Search place or paste lat, lng"
+// SearchPlaceholder says "Place, postal code or coordinates"
 // in the language of msgs.
 func (msgs Messages) SearchPlaceholder() string {
 	return Catalog.Format(msgs.locale, "searchPlaceholder", nil)
+}
+
+// PostalHint says "Approximate area. Check the country and city."
+// in the language the app shows.
+func PostalHint() string { return In(i18n.Locale()).PostalHint() }
+
+// PostalHint says "Approximate area. Check the country and city."
+// in the language of msgs.
+func (msgs Messages) PostalHint() string {
+	return Catalog.Format(msgs.locale, "postalHint", nil)
+}
+
+// PostalEmpty says "No matching postal code. Check the country and code, e.g. US 19121."
+// in the language the app shows.
+func PostalEmpty() string { return In(i18n.Locale()).PostalEmpty() }
+
+// PostalEmpty says "No matching postal code. Check the country and code, e.g. US 19121."
+// in the language of msgs.
+func (msgs Messages) PostalEmpty() string {
+	return Catalog.Format(msgs.locale, "postalEmpty", nil)
+}
+
+// PostalSelected says "Showing the approximate area for {code}"
+// in the language the app shows.
+func PostalSelected(code string) string { return In(i18n.Locale()).PostalSelected(code) }
+
+// PostalSelected says "Showing the approximate area for {code}"
+// in the language of msgs.
+func (msgs Messages) PostalSelected(code string) string {
+	return Catalog.Format(msgs.locale, "postalSelected", map[string]any{"code": code})
 }
 
 // Searching says "Searching..."
