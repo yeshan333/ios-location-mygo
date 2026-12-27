@@ -1,41 +1,52 @@
-# iOS Location (MyGo Native GPU UI)
+# iOS Location
 
 <p align="center">
-  <img src="resources/icon.png" width="108" height="108" alt="iOS Location Logo" />
+  <img src="resources/icon.png" width="96" height="96" alt="iOS Location" />
 </p>
 
-<p align="center">
-  基于纯 Go（<code>CGO_ENABLED=0</code>）+ <a href="https://github.com/egoist/mygo">MyGo 原生 GPU UI</a>（<code>mygo/ui</code> + <code>plugins/glass</code> Liquid Glass，<b>零 WebView / 零 HTML / 零 JS</b>）实现的 macOS iOS GPS 模拟定位桌面应用。<br/>
-  支持 <b>iOS 17+ / 27+ 纯 Wi-Fi 无线定位模拟</b>（独立 RemotePairing 隧道、免 <code>sudo</code>）与 USB 有线 <code>xcrun devicectl</code> 模式。
-</p>
+在 Mac 上为开发中的 iPhone 应用模拟 GPS 位置。通过 USB 或 Wi-Fi 连接设备，在地图上选点、查地址、收藏常用位置，测试完成后恢复真实定位。界面使用 [MyGo](https://github.com/egoist/mygo) 原生 GPU 渲染，支持简体中文和英文、浅色和深色外观。
 
-## 应用截图
+[快速开始](#快速开始) · [地图与图源](#地图与图源) · [用邮编选点](#用邮编选点) · [账单地址](#查地址与填写-apple-账单) · [代理设置](#地点搜索与代理) · [开发指南](CONTRIBUTING.md)
 
-### 深色外观 · Liquid Glass · 简体中文 · 谷歌地图
-![Dark Mode Liquid Glass Chinese Google Maps](docs/screenshots/main-dark-zh.png)
+![中文深色主窗口，左侧为设备、搜索和定位控件，右侧为洛杉矶街道地图](docs/screenshots/main-dark-zh.png)
 
-### 浅色外观 · Liquid Glass · English · Google Maps
-![Light Mode Liquid Glass English Google Maps](docs/screenshots/main-light-en.png)
+<details>
+<summary>查看英文图源菜单和东京卫星图</summary>
 
-### 谷歌卫星图层 · 东京塔
-![Google Satellite Tokyo Tower](docs/screenshots/satellite-tokyo.png)
+![英文浅色外观下的图源选择菜单](docs/screenshots/main-light-en.png)
 
-## 核心特性
+![收起面板后查看东京塔附近的卫星图](docs/screenshots/satellite-tokyo.png)
 
-- **100% 纯 Go 原生 GPU 渲染（零 WebView）**：
-  - 使用 `github.com/egoist/mygo/ui` 直接通过 macOS Metal GPU 绘制全部界面，配合 `plugins/glass` 原生 Liquid Glass 折射磨砂着色器，无 WebView 启动开销与内存负担。
-  - Go 瓦片地图引擎使用 6 个下载协程，优先加载当前视野，支持拖拽平移、点击选点、滚轮定焦缩放以及 MacBook 触控板双指捏合缩放（`ui.InputZoom`）。
-- **三通道设备发现与内置无线配对**：
-  - 独立 **iOS 17+ / 27+ RemotePairing 隧道**（`pymobiledevice3 remote browse` / `--remotepairing`），彻底摆脱 macOS `usbmuxd` 空闲掉线。
-  - 内置 **Wi-Fi 无线配对向导**（`pymobiledevice3 remote pair-host`），支持 6 位 PIN 码局域网直连配对。
-  - 自动兼容 `usbmux` 与 Xcode `xcrun devicectl` 有线模式，单隧道防冲突冷却重试与真实 GPS 一键恢复。
-- **多图源与 WGS-84 ↔ GCJ-02 自动纠偏**：
-  - 支持高德、Google、Esri、OpenStreetMap、USGS 和可选的 MapTiler。自动模式按位置选择图源，加载失败会切换到备用图源。
-  - 选点和收藏始终使用 WGS-84。图层切换时，按当前图源和所在区域处理 GCJ-02 坐标偏移。
-- **全栈中英双语 i18n（`zh-Hans` / `en`）**：
-  - 基于 MyGo 原生 `locales/*.json` + `mygo generate` 类型安全词条，标题栏一键切换 `EN` / `中`，实时同步全部原生 UI、macOS 顶部菜单栏、Go 后端日志/状态、Google 地图瓦片语言及 Nominatim 地点搜索语言，并自动持久化语言偏好。
-- **离线收藏与快捷键**：
-  - 收藏夹保存在 `~/Library/Application Support/iOS Location/favorites.json`，支持 `⌘K` 聚焦搜索、`⌘\` 收起/展开控制面板查看全屏地图。
+</details>
+
+## 快速开始
+
+在 macOS 13 或更高版本上使用 Go 1.27.3 或更高版本。仓库内的 `go.mod` 同时固定了 MyGo 运行库和命令行工具，支持 Apple Silicon 和 Intel。
+
+```bash
+git clone https://github.com/yeshan333/ios-location-mygo.git
+cd ios-location-mygo
+make run
+```
+
+可以先浏览地图和搜索地址。需要在 iPhone 上模拟位置时，请开启设备的开发者模式，并按连接方式准备工具。
+
+| 连接方式 | 准备工作 |
+| --- | --- |
+| USB | 安装提供 `xcrun devicectl` 的 Xcode，连接 iPhone 并信任这台 Mac。 |
+| Wi-Fi | 用 `uv tool install pymobiledevice3` 安装 [pymobiledevice3](https://github.com/doronz88/pymobiledevice3)。让设备和 Mac 连接同一 Wi-Fi，在面板打开配对向导，按提示完成配对。 |
+
+设备列表合并 `devicectl`、`usbmux` 和 `remote browse` 的发现结果。无线模式支持 iOS 17+ 的用户空间隧道，以及 iOS 27+ 的 RemotePairing 配对流程。
+
+选中设备后，拖动地图或点击选点，按「锁定定位」应用坐标。滚轮和触控板捏合会围绕指针所在位置缩放。用「恢复真实」结束模拟。选点和收藏均使用 WGS-84，地图显示按图源和地区处理 GCJ-02 偏移。
+
+| 快捷键 | 操作 |
+| --- | --- |
+| `⌘K` | 展开面板并聚焦搜索框 |
+| `⌘,` | 打开代理和 MapTiler 设置 |
+| `⌘\` | 收起或展开控制面板 |
+
+收藏保存在 `~/Library/Application Support/iOS Location/favorites.json`。点收藏名称只移动地图，使用旁边的定位按钮可直接应用到设备。
 
 ## 地图与图源
 
@@ -97,27 +108,17 @@ Nominatim 搜索、查地址和连接测试共用每秒一次的上限。Photon 
 
 区域判断使用 [Natural Earth v5.1.2](https://github.com/nvkelso/natural-earth-vector/blob/v5.1.2/geojson/ne_50m_admin_0_countries.geojson) 的 [公有领域](https://www.naturalearthdata.com/about/terms-of-use/) 1:50m 边界数据，提取 CHN 和 USA 外环并保留四位小数，仅用作图源及投影选择的近似范围。MapTiler 图层使用[官方标志](https://api.maptiler.com/resources/logo.svg)及[署名](https://www.maptiler.com/copyright/)。
 
-## 前置依赖
-
-- macOS 13.0+（Apple Silicon / Intel）
-- Go 1.27.3+（`GOTOOLCHAIN=auto` 会自动拉取，纯 Go `CGO_ENABLED=0`）
-- [`pymobiledevice3`](https://github.com/doronz88/pymobiledevice3)：`uv tool install pymobiledevice3`
-- iPhone 已开启「开发者模式」（无线模式需与 Mac 处于同一 Wi-Fi，可在应用内点击 Wi-Fi 配对图标完成无线配对）
-
 ## 开发、测试与打包
 
+项目使用 [MyGo v1.0.0-beta.17](https://github.com/egoist/mygo/releases/tag/v1.0.0-beta.17)。这是 1.0 的测试版。单个应用入口保留在根目录，`go run .` 仍可直接运行。
+
 ```bash
-# 运行单元测试
-CGO_ENABLED=0 go test -count=1 ./...
-
-# 更新多语言类型安全访问器（修改 locales/*.json 后）
-go run github.com/egoist/mygo/cmd/mygo@v0.10.0 generate .
-
-# 本地直接运行
-go run .
-
-# 打包 macOS 原生 .app 与 .dmg 安装包（自动生成 AppIcon.icns 与 .lproj 本地化包）
-go run github.com/egoist/mygo/cmd/mygo@v0.10.0 build .
+make generate      # 修改 internal/locales/*.json 后重新生成访问器
+make check         # 格式、依赖、Go 与 MyGo 静态检查、全量测试
+make race          # 启用 Go 竞态检测，需本机 C 工具链
+make verify-build  # 构建通用应用，验证架构、签名和磁盘映像
 ```
 
-> 历史版本留档：WebView 版位于 Tag `v0.1.0-mygo`，Rust Zed GPUI 实验版位于 Tag `v0.2.0-rust-gpui`。
+本地签名的 `.app` 和 `.dmg` 输出到 `build/release/darwin-universal/`。构建不会安装、发布或公证应用。目录职责、测试策略和升级步骤见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+历史版本保留在标签 `v0.1.0-mygo`（WebView）和 `v0.2.0-rust-gpui`（Rust GPUI 实验版）。
