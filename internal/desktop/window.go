@@ -14,8 +14,8 @@ import (
 
 type dispatcher interface{ Update(func()) }
 
-// nativeApp keeps services and signals across window closes. Only the
-// dispatcher and its generation are shared with workers.
+// nativeApp owns services and UI signals. Workers post UI changes through
+// the dispatcher for the window generation that started their work.
 type nativeApp struct {
 	svc       deviceBackend
 	network   *maps.Network

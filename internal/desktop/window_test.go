@@ -1,10 +1,12 @@
 package desktop
 
 import (
+	"context"
 	"image/color"
 	"math"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -96,6 +98,53 @@ func TestWindowShortcutsAndLocaleRemount(t *testing.T) {
 	tt.Key(0, ui.KeyEscape)
 	if a.addressDialog.Peek() != nil {
 		t.Fatal("dialog did not dismiss")
+	}
+}
+
+func TestShutdownCancelsVisibleMapAndAddressRequests(t *testing.T) {
+	t.Setenv("IOS_LOCATION_OSM_URL", "https://tiles.invalid")
+	t.Setenv("IOS_LOCATION_NOMINATIM_URL", "https://address.invalid")
+	t.Setenv("IOS_LOCATION_PHOTON_URL", "")
+	started := make(chan *http.Request, 2)
+	tr := testutil.Transport(func(r *http.Request) (*http.Response, error) {
+		started <- r
+		<-r.Context().Done()
+		return nil, r.Context().Err()
+	})
+	a := newTestApp(t, make(pendingUpdates, 4), maps.Options{Transport: tr})
+	a.camera.Set(maps.Camera{Choice: maps.LayerOSM, Layer: maps.LayerOSM, Zoom: 13})
+	a.tiles = maps.NewTileManager(a.network, "", a.invalidate)
+	t.Cleanup(a.tiles.Close)
+	tt := tester(t, a, a.view)
+	tt.Frame()
+	a.lookupAddress(geo.Point{Lat: 40, Lng: -75}, false)
+
+	// Both requests must have reached the transport before we quit. Merely
+	// clearing the dialog or ignoring a later response is insufficient.
+	requests := make(map[string]context.Context)
+	for range 2 {
+		select {
+		case r := <-started:
+			requests[r.URL.Host] = r.Context()
+		case <-time.After(5 * time.Second):
+			t.Fatal("map and address requests did not both start")
+		}
+	}
+	for _, host := range []string{"tiles.invalid", "address.invalid"} {
+		if ctx := requests[host]; ctx == nil || ctx.Err() != nil {
+			t.Fatalf("no pending request to %s", host)
+		}
+	}
+	a.shutdown()
+	for host, ctx := range requests {
+		select {
+		case <-ctx.Done():
+			if ctx.Err() != context.Canceled {
+				t.Fatalf("%s: got %v, want cancellation on quit", host, ctx.Err())
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatalf("request to %s survived quit", host)
+		}
 	}
 }
 

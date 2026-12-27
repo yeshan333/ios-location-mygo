@@ -16,7 +16,8 @@ import (
 	"github.com/yeshan333/ios-location-mygo/internal/maps"
 )
 
-// Run owns the macOS event loop. The window may close and reopen while the service keeps running.
+// Run owns the macOS event loop. Closing the last window follows MyGo's
+// default quit path, so OnBeforeQuit also stops the device service.
 func Run(name, version string) error {
 	mygo.App.SetName(name)
 	mygo.App.SetVersion(version)
