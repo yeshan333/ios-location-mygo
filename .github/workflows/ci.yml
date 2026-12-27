@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   check:
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 20
     outputs:
       artifact-id: ${{ steps.upload.outputs.artifact-id }}
