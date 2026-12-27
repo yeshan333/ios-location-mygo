@@ -3,6 +3,7 @@ build/
 *.app/
 *.dmg
 *.icns
+resources/THIRD_PARTY_NOTICES.txt
 
 # macOS & editor files
 .DS_Store

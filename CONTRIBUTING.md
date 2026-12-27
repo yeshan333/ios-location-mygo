@@ -40,7 +40,20 @@ make verify-build
 
 修改交互时，用 MyGo 测试器触发点击、输入或手势，检查屏幕内容和实际副作用。HTTP 测试请使用 `httptest` 或 `internal/testutil`，避免依赖公共地图服务。涉及真实配对、USB 或定位的改动，请在提交说明中区分模拟测试和真机验证。
 
-[macOS CI](.github/workflows/ci.yml) 在拉取请求和推送到 `main` 时检查生成文件、测试、竞态和通用应用包。产物使用本地临时签名，验证时会分别检查 arm64、x86_64、应用签名和 DMG 校验和。
+## 构建与分发 DMG
+
+[macOS CI](.github/workflows/ci.yml) 在拉取请求、推送到 `main` 或 `release/**`、手动运行及推送 `v*` 标签时检查翻译、依赖、测试和竞态，再构建通用应用。成功后在 Actions 保存 DMG 和同名校验文件 14 天。构建摘要提供下载入口和 SHA-256。
+
+`make verify-build` 检查 arm64、x86_64、应用签名、版本、第三方声明和磁盘映像，并在 DMG 同目录生成 `.sha256`。[许可脚本](scripts/third-party-notices.sh) 从两种架构的 Go 应用依赖生成 `Contents/Resources/THIRD_PARTY_NOTICES.txt`。新增依赖使用其他许可文件名或包含独立许可的子目录时，请同步检查脚本。
+
+发布预览版前，先更新 `mygo.json` 的 `version`，确认目标提交已通过检查，再从该提交推送同名版本标签（以 0.4.0 为例）。
+
+```bash
+git tag v0.4.0
+git push origin v0.4.0
+```
+
+只有推送匹配版本的标签才会触发发布。发布任务按本次运行的产物 ID 下载已验证的安装包，复核校验和及标签指向后创建 GitHub 预览版。请勿移动已发布的标签。修订包应递增版本号。当前产物采用临时签名，未做 Apple 公证。
 
 ## 升级 MyGo
 

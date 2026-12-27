@@ -21,13 +21,31 @@
 
 ## 快速开始
 
-在 macOS 13 或更高版本上使用 Go 1.27.3 或更高版本。仓库内的 `go.mod` 同时固定了 MyGo 运行库和命令行工具，支持 Apple Silicon 和 Intel。
+支持 macOS 13 及以上版本，Apple Silicon 和 Intel 共用一个安装包。
+
+### 下载安装包
+
+从 [Releases](https://github.com/yeshan333/ios-location-mygo/releases) 下载同一版本的 `.dmg` 和 `.dmg.sha256`。测试构建也可登录 GitHub，在 [Actions](https://github.com/yeshan333/ios-location-mygo/actions) 选择一次成功的 macOS 构建，下载并解压 **Artifacts** 中的 `ios-location-版本-macos-universal`。
+
+在两个文件所在的目录执行校验（以 0.4.0 为例），确认显示 `OK` 后打开 DMG，把 iOS Location 拖入「应用程序」。
+
+```bash
+shasum -a 256 -c ios-location-0.4.0.dmg.sha256
+```
+
+**当前预览版使用临时签名，未经 Apple 公证。** macOS 可能阻止首次打开，请先核实来源并阅读 [Apple 安全提示](https://support.apple.com/zh-cn/102445)。安装包已包含应用本身，无需安装 Go。连接 iPhone 所需的工具见下文。
+
+### 从源码运行
+
+使用 Go 1.27.3 或更高版本。仓库内的 `go.mod` 同时固定了 MyGo 运行库和命令行工具。
 
 ```bash
 git clone https://github.com/yeshan333/ios-location-mygo.git
 cd ios-location-mygo
 make run
 ```
+
+### 连接 iPhone
 
 可以先浏览地图和搜索地址。需要在 iPhone 上模拟位置时，请开启设备的开发者模式，并按连接方式准备工具。
 
@@ -119,6 +137,6 @@ make race          # 启用 Go 竞态检测，需本机 C 工具链
 make verify-build  # 构建通用应用，验证架构、签名和磁盘映像
 ```
 
-本地签名的 `.app` 和 `.dmg` 输出到 `build/release/darwin-universal/`。构建不会安装、发布或公证应用。目录职责、测试策略和升级步骤见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+本地的 `.app`、`.dmg` 和 `.dmg.sha256` 输出到 `build/release/darwin-universal/`。本地构建不会安装、发布或公证应用。目录职责、测试策略和发布步骤见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 历史版本保留在标签 `v0.1.0-mygo`（WebView）和 `v0.2.0-rust-gpui`（Rust GPUI 实验版）。
