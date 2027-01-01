@@ -27,10 +27,18 @@ type SearchResult struct {
 	Latitude    float64 `json:"latitude"`
 	Longitude   float64 `json:"longitude"`
 	Direct      bool    `json:"direct,omitempty"`
+	addressCode string  // Building postcode, distinct from a selectable postal area.
+	road        bool
+	numbered    bool
 }
 
 // SearchPlace handles coordinates locally, before contacting any search provider.
 func (s *Network) SearchPlace(ctx context.Context, query string) ([]SearchResult, error) {
+	return s.SearchPlaceNear(ctx, query, Camera{})
+}
+
+// SearchPlaceNear uses the camera only for local ranking, never in requests.
+func (s *Network) SearchPlaceNear(ctx context.Context, query string, camera Camera) ([]SearchResult, error) {
 	q := strings.TrimSpace(query)
 	if q == "" {
 		return []SearchResult{}, nil
@@ -45,7 +53,7 @@ func (s *Network) SearchPlace(ctx context.Context, query string) ([]SearchResult
 		}}, nil
 	}
 
-	return s.search(ctx, q, locales.Current())
+	return s.search(ctx, q, locales.Current(), camera)
 }
 
 // Forward and reverse queries use the same time budget, provider order and
@@ -110,16 +118,23 @@ func geocode[T any](ctx context.Context, n *Network, fetch func(context.Context,
 	return nil, firstErr
 }
 
-func (n *Network) search(ctx context.Context, q, locale string) ([]SearchResult, error) {
+func (n *Network) search(ctx context.Context, q, locale string, camera Camera) ([]SearchResult, error) {
 	postal := parsePostalQuery(q)
 	if postal.code != "" {
 		q = postal.code
 	}
-	return geocode(ctx, n, func(ctx context.Context, source, key string) ([]SearchResult, error) {
+	apt := apartmentName(q)
+	preferLocal := apt != "" && camera.Zoom >= 10 && apartmentPattern.FindString(q) == q
+	var partial []SearchResult
+	fetch := func(ctx context.Context, source, key string) ([]SearchResult, error) {
 		if source == "Nominatim" {
 			return n.nominatim(ctx, q, locale, postal)
 		}
-		endpoint := n.photonURL + "/api/?limit=6&q=" + url.QueryEscape(q)
+		limit := "6"
+		if apt != "" {
+			limit = "16"
+		}
+		endpoint := n.photonURL + "/api/?limit=" + limit + "&q=" + url.QueryEscape(q)
 		if source == "MapTiler" {
 			lang := "en"
 			if locale == "zh-Hans" {
@@ -139,13 +154,48 @@ func (n *Network) search(ctx context.Context, q, locale string) ([]SearchResult,
 			}
 		}
 		return n.searchGeoJSON(ctx, endpoint, source, postal)
+	}
+	area := postalQuery{code: ukInAddress.FindString(q)}
+	results, err := geocode(ctx, n, func(ctx context.Context, source, key string) ([]SearchResult, error) {
+		items, err := fetch(ctx, source, key)
+		if err != nil || postal.code != "" {
+			return items, err
+		}
+		if area.code != "" {
+			items = slices.DeleteFunc(items, func(it SearchResult) bool {
+				return !area.matches(it.addressCode, "")
+			})
+		}
+		if apt != "" && len(items) > 0 {
+			matches := matchingApartments(items, apt, camera)
+			if len(matches) > 0 {
+				if !preferLocal || nearby(matches[0], camera) {
+					return matches, nil
+				}
+				// No nearby namesake. Retain the first exact match over weaker
+				// suggestions in case the next provider cannot improve on it.
+				if len(partial) == 0 || !partial[0].matchesApartment(apt) {
+					partial = matches
+				}
+			} else if len(partial) == 0 {
+				partial = items
+			}
+			return nil, nil
+		}
+		return items, nil
 	})
+	if len(results) == 0 && len(partial) > 0 && err == nil {
+		results = partial
+	}
+	return results[:min(6, len(results))], err
 }
 
-// A fuzzy geocoder can match just the city in "Philadelphia Maud Street".
-// Warn about a missing street token, without discarding potentially useful
-// suggestions, translated names or addresses with different abbreviations.
-func MissingStreetName(query string, results []SearchResult) bool {
+// PartialMatch flags weak suggestions when no provider matched the requested
+// building or street. Translated names and abbreviations may still be useful.
+func PartialMatch(query string, results []SearchResult) bool {
+	if apt := apartmentName(query); apt != "" && len(results) > 0 && !results[0].matchesApartment(apt) {
+		return true
+	}
 	words := func(s string) []string {
 		return strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
 			return !unicode.IsLetter(r) && !unicode.IsDigit(r)
@@ -171,22 +221,27 @@ func (n *Network) nominatim(ctx context.Context, q, locale string, postal postal
 	if locale == "zh-Hans" {
 		acceptLang = "zh-CN,en"
 	}
-	path := "/search?format=json&limit=6&accept-language=" + acceptLang
+	path := "/search?format=json&limit=6&addressdetails=1&accept-language=" + acceptLang
 	if postal.code != "" {
-		path += "&postalcode=" + url.QueryEscape(postal.code) + "&addressdetails=1"
+		path += "&postalcode=" + url.QueryEscape(postal.code)
 		if postal.country != "" {
 			path += "&countrycodes=" + strings.ToLower(postal.country)
 		}
 	} else {
 		path += "&q=" + url.QueryEscape(q)
+		if ukInAddress.MatchString(q) {
+			path += "&countrycodes=gb"
+		}
 	}
 	var raw []struct {
 		DisplayName string `json:"display_name"`
 		Lat         string `json:"lat"`
 		Lon         string `json:"lon"`
 		Type        string `json:"type"`
+		Class       string `json:"class"`
 		Address     struct {
 			Postcode, City, Town, Village string
+			HouseNumber                   string `json:"house_number"`
 			CountryCode                   string `json:"country_code"`
 		} `json:"address"`
 	}
@@ -230,12 +285,16 @@ func (n *Network) nominatim(ctx context.Context, q, locale string, postal postal
 			}
 			sub = strings.Join(trimmed, ", ")
 		}
+		code := cmp.Or(it.Address.Postcode, ukInAddress.FindString(it.DisplayName))
 		results = append(results, SearchResult{
-			Name:      name,
-			Source:    "Nominatim",
-			Sub:       sub,
-			Latitude:  lat,
-			Longitude: lng,
+			Name:        name,
+			Source:      "Nominatim",
+			Sub:         withPostcode(sub, code),
+			addressCode: code,
+			road:        it.Class == "highway",
+			numbered:    it.Address.HouseNumber != "",
+			Latitude:    lat,
+			Longitude:   lng,
 		})
 	}
 	if len(raw) > 0 && !valid {
@@ -247,10 +306,12 @@ func (n *Network) nominatim(ctx context.Context, q, locale string, postal postal
 // Photon and MapTiler both use GeoJSON [longitude, latitude]. A missing
 // number must never become a synthetic result at latitude/longitude zero.
 type placeFeature struct {
-	Text      string     `json:"text"`
-	PlaceName string     `json:"place_name"`
-	PlaceType []string   `json:"place_type"`
-	Center    []*float64 `json:"center"`
+	Text      string                      `json:"text"`
+	PlaceName string                      `json:"place_name"`
+	PlaceType []string                    `json:"place_type"`
+	Center    []*float64                  `json:"center"`
+	Address   string                      `json:"address"`
+	Context   []struct{ ID, Text string } `json:"context"`
 	Geometry  struct {
 		Type        string          `json:"type"`
 		Coordinates json.RawMessage `json:"coordinates"`
@@ -259,6 +320,7 @@ type placeFeature struct {
 		Name, Housenumber, Street, District, City, State, Country string
 		Postcode, Countrycode, Type                               string
 		OSMValue                                                  string `json:"osm_value"`
+		OSMKey                                                    string `json:"osm_key"`
 		MapTilerCountry                                           string `json:"country_code"`
 	} `json:"properties"`
 }
@@ -306,9 +368,24 @@ func (n *Network) searchGeoJSON(ctx context.Context, endpoint, source string, po
 				continue
 			}
 			valid = true
-			results = append(results, SearchResult{Source: source, Name: name, Sub: sub, Latitude: *c[1], Longitude: *c[0]})
+			code := f.Properties.Postcode
+			if source == "MapTiler" {
+				for _, part := range f.Context {
+					if strings.HasPrefix(part.ID, "postal_code.") {
+						code = part.Text
+						break
+					}
+				}
+				code = cmp.Or(code, ukInAddress.FindString(f.PlaceName))
+			}
+			results = append(results, SearchResult{
+				Source: source, Name: name, Sub: withPostcode(sub, code), addressCode: code,
+				Latitude: *c[1], Longitude: *c[0],
+				road:     f.Properties.OSMKey == "highway" || slices.Contains(f.PlaceType, "street"),
+				numbered: f.Properties.Housenumber != "" || f.Address != "",
+			})
 		}
-		if len(results) == 6 {
+		if postal.code != "" && len(results) == 6 {
 			break
 		}
 	}

@@ -110,6 +110,49 @@ func TestAddressFieldsUseProxyAndCopyLocalEdits(t *testing.T) {
 	}
 }
 
+func TestAddressBuildingNameOnSecondLine(t *testing.T) {
+	const building = "Willow Apartments, East Wing"
+	const sample = `{"lat":"51.5000313","lon":"-0.1000645","category":"building","type":"apartments","address":{"building":"Willow Apartments, East Wing","house_number":"1","road":"Example Way","city":"Greater London","state":"England","postcode":"E1 0ZZ","country":"United Kingdom","country_code":"gb"}}`
+	t.Setenv("IOS_LOCATION_NOMINATIM_URL", "https://local.invalid")
+	t.Setenv("IOS_LOCATION_PHOTON_URL", "")
+	updates := make(pendingUpdates, 2)
+	var hits atomic.Int32
+	a := newTestApp(t, updates, maps.Options{Transport: testutil.Transport(func(r *http.Request) (*http.Response, error) {
+		hits.Add(1)
+		if r.URL.Path != "/reverse" || r.URL.Query().Get("lat") != "51.500000" || r.URL.Query().Get("lon") != "-0.100000" {
+			t.Errorf("unexpected lookup %s", r.URL)
+		}
+		return testutil.Response(200, []byte(sample)), nil
+	})})
+	a.camera.Set(maps.Camera{Lat: 51.5, Lng: -0.1, Zoom: 13})
+	tt := addressTester(t, a)
+	click := func(label string) { t.Helper(); clickMapControl(t, tt, label) }
+	click(locales.AddressLookup())
+	updates.next(t)()
+	tt.Frame()
+	if got := a.addressDialog.Peek().form.fields(); got.Unit != building || got.Street != "1 Example Way" || !tt.HasText(locales.AddressDistance("6")) {
+		t.Fatalf("unexpected address: %+v, screen: %v", got, tt.Texts())
+	}
+	click(locales.AddressCopy(locales.AddressUnit()))
+	if tt.Clipboard() != building {
+		t.Fatalf("copied second line %q", tt.Clipboard())
+	}
+	click(locales.AddressCopyAll())
+	if tt.Clipboard() != "1 Example Way\nWillow Apartments, East Wing\nGreater London, England E1 0ZZ\nUnited Kingdom" {
+		t.Fatalf("copied address %q", tt.Clipboard())
+	}
+	editAddressField(t, tt, locales.AddressUnit(), "Suite QA")
+	click(locales.AddressCopy(locales.AddressUnit()))
+	if tt.Clipboard() != "Suite QA" {
+		t.Fatal("could not replace the suggested building")
+	}
+	click(locales.AddressDone())
+	click(locales.AddressLookup())
+	if got := a.addressDialog.Peek().form.fields().Unit; got != building || hits.Load() != 1 {
+		t.Fatalf("cached line %q, requests %d", got, hits.Load())
+	}
+}
+
 func TestAddressCancellationAndLockedPoint(t *testing.T) {
 	q := make(pendingUpdates, 4)
 	started := make(chan struct{})

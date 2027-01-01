@@ -814,13 +814,13 @@ func (msgs Messages) SearchEmpty() string {
 	return Catalog.Format(msgs.locale, "searchEmpty", nil)
 }
 
-// SearchPartial says "Partial matches. Check the street name."
+// SearchPartial says "Partial matches. Check the building or street name."
 // in the language the app shows.
 func SearchPartial() string {
 	return Catalog.Say("searchPartial", nil)
 }
 
-// SearchPartial says "Partial matches. Check the street name."
+// SearchPartial says "Partial matches. Check the building or street name."
 // in the language of msgs.
 func (msgs Messages) SearchPartial() string {
 	return Catalog.Format(msgs.locale, "searchPartial", nil)
@@ -1774,13 +1774,13 @@ func (msgs Messages) SearchFallback() string {
 	return Catalog.Format(msgs.locale, "searchFallback", nil)
 }
 
-// SearchFallbackHint says "If Nominatim fails or finds nothing, try MapTiler (with a key), then Photon. Pasted coordinates stay local until you …"
+// SearchFallbackHint says "If Nominatim fails or finds no match (including nearby apartments and UK postcodes), try MapTiler (with a key), then …"
 // in the language the app shows.
 func SearchFallbackHint() string {
 	return Catalog.Say("searchFallbackHint", nil)
 }
 
-// SearchFallbackHint says "If Nominatim fails or finds nothing, try MapTiler (with a key), then Photon. Pasted coordinates stay local until you …"
+// SearchFallbackHint says "If Nominatim fails or finds no match (including nearby apartments and UK postcodes), try MapTiler (with a key), then …"
 // in the language of msgs.
 func (msgs Messages) SearchFallbackHint() string {
 	return Catalog.Format(msgs.locale, "searchFallbackHint", nil)

@@ -66,7 +66,7 @@ func TestSearchProviderOrderAndDecoding(t *testing.T) {
 				}
 				return testutil.Response(200, []byte(tc.primary)), nil
 			})
-			got, err := n.search(t.Context(), q, "zh-Hans")
+			got, err := n.search(t.Context(), q, "zh-Hans", Camera{})
 			if err != nil || !slices.Equal(hosts, tc.wantHosts) || len(got) != 1 || got[0] != tc.want {
 				t.Fatalf("got %+v, err %v via %v", got, err, hosts)
 			}
@@ -98,7 +98,7 @@ func TestSearchTimeoutFallbackHonorsManualProxy(t *testing.T) {
 	n := NewNetwork(Options{})
 	n.client.Timeout = time.Second
 	n.settings.Store(&ProxySettings{Mode: ProxyManual, Address: proxy.URL})
-	results, err := n.search(t.Context(), "Clifford St", "en")
+	results, err := n.search(t.Context(), "Clifford St", "en", Camera{})
 	if err != nil || len(results) != 1 || results[0].Source != "Photon" || attempts.Load() != 2 {
 		t.Fatalf("timed out primary: %+v %v (%d requests)", results, err, attempts.Load())
 	}
@@ -106,6 +106,110 @@ func TestSearchTimeoutFallbackHonorsManualProxy(t *testing.T) {
 	case <-blocked:
 	case <-time.After(3 * time.Second):
 		t.Fatal("primary still running")
+	}
+}
+
+func TestApartmentWithUKPostcode(t *testing.T) {
+	t.Setenv("IOS_LOCATION_NOMINATIM_URL", "")
+	t.Setenv("IOS_LOCATION_PHOTON_URL", "")
+	n := NewNetwork(Options{})
+	key := "test-key"
+	n.key.Store(&key)
+	const query = "Willow Apartments, London e10zz"
+	var hosts []string
+	n.client.Transport = testutil.Transport(func(r *http.Request) (*http.Response, error) {
+		hosts = append(hosts, r.URL.Host)
+		switch r.URL.Host {
+		case "nominatim.openstreetmap.org":
+			if r.URL.Query().Get("q") != query || r.URL.Query().Has("postalcode") {
+				t.Errorf("lost building name: %v", r.URL)
+			}
+			return testutil.Response(200, []byte(`[
+				{"display_name":"Willow Apartments, South Willow, London, W8 4TR","class":"highway","address":{"postcode":"W8 4TR"},"lat":"51.50","lon":"-0.18"},
+				{"display_name":"Willow Apartments, Austin","lat":"30","lon":"-97"}
+			]`)), nil
+		case "api.maptiler.com":
+			return testutil.Response(200, []byte(`{"features":[{"center":[-0.18,51.5],"place_name":"Willow Apartments, London W8 4PY"}]}`)), nil
+		case "photon.komoot.io":
+			if r.URL.Query().Get("q") != query || r.URL.Path != "/api/" {
+				t.Errorf("wrong fallback query: %v", r.URL)
+			}
+			return testutil.Response(200, []byte(`{"features":[
+				{"geometry":{"type":"Point","coordinates":[-0.18,51.5]},"properties":{"name":"Willow Apartments","postcode":"W8 4PY"}},
+				{"geometry":{"type":"Point","coordinates":[-0.1000645,51.5000313]},"properties":{"name":"Willow Apartments, East Wing","housenumber":"1","street":"Example Way","city":"London","postcode":"E1 0ZZ"}}
+			]}`)), nil
+		}
+		t.Fatalf("unexpected host %s", r.URL.Host)
+		return nil, nil
+	})
+	got, err := n.SearchPlace(t.Context(), query)
+	if err != nil || !slices.Equal(hosts, []string{"nominatim.openstreetmap.org", "api.maptiler.com", "photon.komoot.io"}) ||
+		len(got) != 1 || got[0].Source != "Photon" || got[0].PostalCode != "" || got[0].Name != "Willow Apartments, East Wing" ||
+		!strings.Contains(got[0].Sub, "1 Example Way") || !strings.Contains(got[0].Sub, "E1 0ZZ") {
+		t.Fatalf("got %+v, err %v via %v", got, err, hosts)
+	}
+}
+
+func TestApartmentFallbackKeepsPrimaryWhenNeeded(t *testing.T) {
+	for _, tc := range []struct {
+		name, display string
+		optOut        bool
+		wantCalls     int
+	}{
+		{"unavailable backup", "The Lakes Apartment Homes, Willow, Tulsa", false, 2},
+		{"disabled backup", "The Lakes Apartment Homes, Willow, Tulsa", true, 1},
+		{"matching building", "Willow Apartments, East Wing, London", false, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("IOS_LOCATION_NOMINATIM_URL", "")
+			t.Setenv("IOS_LOCATION_PHOTON_URL", "")
+			n := NewNetwork(Options{})
+			n.settings.Store(&ProxySettings{Mode: ProxyAuto, SingleSearch: tc.optOut})
+			calls := 0
+			n.client.Transport = testutil.Transport(func(r *http.Request) (*http.Response, error) {
+				calls++
+				if r.URL.Host == "photon.komoot.io" {
+					return testutil.Response(503, nil), nil
+				}
+				return testutil.Response(200, []byte(`[{"display_name":"`+tc.display+`","lat":"51","lon":"0"}]`)), nil
+			})
+			got, err := n.SearchPlace(t.Context(), "Willow Apartment")
+			if err != nil || len(got) != 1 || got[0].Source != "Nominatim" || calls != tc.wantCalls ||
+				PartialMatch("Willow Apartment", got) != strings.HasPrefix(tc.display, "The Lakes") {
+				t.Fatalf("got %+v, err %v after %d calls", got, err, calls)
+			}
+		})
+	}
+}
+
+func TestApartmentNamesakesOutsideMapArea(t *testing.T) {
+	t.Setenv("IOS_LOCATION_NOMINATIM_URL", "")
+	t.Setenv("IOS_LOCATION_PHOTON_URL", "")
+	for _, tc := range []struct {
+		query, source string
+		zoom          float64
+	}{
+		{"Willow Apartments", "Photon", 13},
+		{"Willow Apartments, Austin", "Nominatim", 13},
+		{"Willow Apartments", "Nominatim", 4},
+	} {
+		n := NewNetwork(Options{})
+		n.client.Transport = testutil.Transport(func(r *http.Request) (*http.Response, error) {
+			if r.URL.Host == "nominatim.openstreetmap.org" {
+				return testutil.Response(200, []byte(`[
+					{"display_name":"Willow Apartments, Austin","lat":"30","lon":"-97"},
+					{"display_name":"Willow Apartments, London","class":"highway","lat":"51.504","lon":"-0.18"}
+				]`)), nil
+			}
+			if tc.source != "Photon" || r.URL.Host != "photon.komoot.io" {
+				t.Errorf("unexpected fallback for %+v: %s", tc, r.URL)
+			}
+			return testutil.Response(200, []byte(`{"features":[{"geometry":{"type":"Point","coordinates":[-0.10,51.50]},"properties":{"name":"Willow Apartments, East Wing","city":"London","postcode":"E1 0ZZ"}}]}`)), nil
+		})
+		got, err := n.SearchPlaceNear(t.Context(), tc.query, Camera{Lat: 51.51, Lng: -0.10, Zoom: tc.zoom})
+		if err != nil || len(got) != 1 || got[0].Source != tc.source || got[0].road {
+			t.Fatalf("%+v: got %+v, err %v", tc, got, err)
+		}
 	}
 }
 

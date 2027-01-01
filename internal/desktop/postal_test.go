@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -13,6 +14,48 @@ import (
 	"github.com/yeshan333/ios-location-mygo/internal/maps"
 	"github.com/yeshan333/ios-location-mygo/internal/testutil"
 )
+
+func TestApartmentSearchRanksNearbyBuildingBeforeTruncation(t *testing.T) {
+	t.Setenv("IOS_LOCATION_NOMINATIM_URL", "")
+	t.Setenv("IOS_LOCATION_PHOTON_URL", "")
+	const query = "Willow Apartment"
+	tr := testutil.Transport(func(r *http.Request) (*http.Response, error) {
+		args := r.URL.Query()
+		if args.Get("q") != query || args.Has("lat") || args.Has("lon") || args.Has("viewbox") {
+			t.Errorf("unexpected search parameters: %v", args)
+		}
+		if r.URL.Host == "nominatim.openstreetmap.org" {
+			return testutil.Response(200, []byte(`[{"display_name":"The Lakes Apartment Homes, Willow, Tulsa","lat":"36","lon":"-95"}]`)), nil
+		}
+		if r.URL.Host != "photon.komoot.io" || args.Get("limit") != "16" {
+			t.Errorf("expected a larger set of Photon candidates: %v", r.URL)
+		}
+		var candidates []string
+		for i := 0; i < 6; i++ {
+			candidates = append(candidates, fmt.Sprintf(`{"geometry":{"type":"Point","coordinates":[-97,%d]},"properties":{"name":"Willow Apartments","housenumber":"1","street":"Main Street","city":"City %d"}}`, 30+i, i))
+		}
+		candidates = append(candidates, `{"geometry":{"type":"Point","coordinates":[-0.1000645,51.5000313]},"properties":{"name":"Willow Apartments, East Wing","housenumber":"1","street":"Example Way","city":"London","postcode":"E1 0ZZ"}}`)
+		return testutil.Response(200, []byte(`{"features":[`+strings.Join(candidates, ",")+`]}`)), nil
+	})
+	updates := make(pendingUpdates, 2)
+	a := newTestApp(t, updates, maps.Options{Transport: tr})
+	a.camera.Set(maps.Camera{Lat: 51.51, Lng: -0.10, Zoom: 13})
+	tt := searchTester(t, a)
+	clickMapControl(t, tt, locales.SearchPlaceholder())
+	tt.Type(query)
+	tt.Key(0, ui.KeyEnter)
+	updates.next(t)()
+	tt.Frame()
+	st := a.search.Peek()
+	if st.err != nil || len(st.results) != 6 || st.results[0].Name != "Willow Apartments, East Wing" ||
+		!tt.HasText("Photon") || !tt.HasText("E1 0ZZ") || tt.HasText(locales.PostalHint()) || a.camera.Peek().Lat != 51.51 {
+		t.Fatalf("unexpected results: %+v, screen: %v", st, tt.Texts())
+	}
+	clickMapControl(t, tt, st.results[0].Name)
+	if cam := a.camera.Peek(); cam.Lat != 51.5000313 || cam.Lng != -0.1000645 || cam.Zoom != 15 || a.svc.GetState().Active {
+		t.Fatalf("wrong building selection: %+v", cam)
+	}
+}
 
 const postal19121 = `[
 	{"display_name":"19121, La Spezia, Liguria, Italy","type":"postcode","address":{"postcode":"19121","country_code":"it"},"lat":"44.106","lon":"9.837"},

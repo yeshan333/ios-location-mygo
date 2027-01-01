@@ -14,12 +14,15 @@ type postalQuery struct {
 	code, country string
 }
 
+const ukPattern = "(?:[A-Z]{1,2}[0-9][A-Z0-9]?|GIR) ?[0-9][A-Z]{2}"
+
 var (
 	postalLabel = regexp.MustCompile("^(?:邮政编码|邮编|POSTAL CODE|POSTCODE|ZIP(?: CODE)?)[ :：]*")
 	numericCode = regexp.MustCompile("^[0-9]{4,6}$")
 	zipPlusFour = regexp.MustCompile("^[0-9]{5}-[0-9]{4}$")
 	japanCode   = regexp.MustCompile("^[0-9]{3}-[0-9]{4}$")
-	ukCode      = regexp.MustCompile("^(?:[A-Z]{1,2}[0-9][A-Z0-9]?|GIR) ?[0-9][A-Z]{2}$")
+	ukCode      = regexp.MustCompile("^" + ukPattern + "$")
+	ukInAddress = regexp.MustCompile(`(?i)\b` + ukPattern + `\b`)
 	canadaCode  = regexp.MustCompile("^[A-Z][0-9][A-Z] ?[0-9][A-Z][0-9]$")
 )
 

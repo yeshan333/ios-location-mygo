@@ -42,14 +42,23 @@ func match(p geo.Point, a Address, number, street string, lat, lng float64) ([]A
 			a.Street = address.Join("", street, number)
 		}
 	}
+	// A provider may use the street address itself as the building label.
+	a.Unit = address.Join(" ", a.Unit)
+	if strings.EqualFold(a.Unit, a.Street) || strings.EqualFold(a.Unit, strings.TrimSpace(street)) || strings.EqualFold(a.Unit, strings.TrimSpace(number)) {
+		a.Unit = ""
+	}
 	if address.Join("", a.Street, a.City, a.State, a.Postal) == "" {
 		return nil, nil
 	}
+	a.Meters = distanceMeters(p, lat, lng)
+	return []Address{a}, nil
+}
+
+func distanceMeters(p geo.Point, lat, lng float64) int {
 	const rad = math.Pi / 180
 	dLat, dLng := (lat-p.Lat)*rad, (lng-p.Lng)*rad
 	h := math.Pow(math.Sin(dLat/2), 2) + math.Cos(p.Lat*rad)*math.Cos(lat*rad)*math.Pow(math.Sin(dLng/2), 2)
-	a.Meters = int(math.Round(2 * 6371000 * math.Asin(math.Sqrt(min(1, h)))))
-	return []Address{a}, nil
+	return int(math.Round(2 * 6371000 * math.Asin(math.Sqrt(min(1, h)))))
 }
 
 func (n *Network) Reverse(ctx context.Context, p geo.Point) (Address, error) {
@@ -67,6 +76,7 @@ func (n *Network) Reverse(ctx context.Context, p geo.Point) (Address, error) {
 			path := "/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=" + lang + "&lat=" + lat + "&lon=" + lon
 			var data struct {
 				Lat, Lon, Error string
+				Category, Name  string
 				Address         map[string]string `json:"address"`
 			}
 			if err := n.getJSON(ctx, n.client, path, &data); err != nil {
@@ -89,6 +99,11 @@ func (n *Network) Reverse(ctx context.Context, p geo.Point) (Address, error) {
 			}
 			a := Address{Source: source, Fields: address.Fields{Country: x["country"], CountryCode: x["country_code"], Postal: x["postcode"],
 				City: cmp.Or(x["city"], x["town"], x["village"], x["municipality"], x["township"]), State: cmp.Or(x["state"], x["province"], x["region"])}}
+			// A nearby shop or other POI name is not a building or flat number.
+			a.Unit = x["building"]
+			if data.Category == "building" && strings.TrimSpace(a.Unit) == "" {
+				a.Unit = data.Name
+			}
 			road := cmp.Or(x["road"], x["pedestrian"], x["residential"], x["footway"], x["path"])
 			return match(p, a, x["house_number"], road, latitude, longitude)
 		case "MapTiler":
@@ -112,11 +127,7 @@ var ErrNoAddress = errors.New("no nearby address")
 
 func (n *Network) reverseGeoJSON(ctx context.Context, p geo.Point, endpoint, source string) ([]Address, error) {
 	var result struct {
-		Features []struct {
-			placeFeature
-			Address string                      `json:"address"`
-			Context []struct{ ID, Text string } `json:"context"`
-		} `json:"features"`
+		Features []placeFeature `json:"features"`
 	}
 	if err := n.requestJSON(ctx, n.client, endpoint, &result); err != nil {
 		return nil, err
@@ -143,6 +154,9 @@ func (n *Network) reverseGeoJSON(ctx context.Context, p geo.Point, endpoint, sou
 			City: props.City, State: props.State, Postal: props.Postcode,
 			Country: props.Country, CountryCode: props.Countrycode,
 		}}
+		if props.OSMKey == "building" {
+			a.Unit = props.Name
+		}
 		return match(p, a, props.Housenumber, props.Street, *c[1], *c[0])
 	}
 	if !slices.Contains(f.PlaceType, "address") {

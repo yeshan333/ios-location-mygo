@@ -80,7 +80,7 @@ func TestPostalBackupsFilterCountryAndFeatureType(t *testing.T) {
 				t.Fatal("unexpected provider")
 				return nil, nil
 			})
-			got, err := n.search(t.Context(), "02108-4321", "en")
+			got, err := n.search(t.Context(), "02108-4321", "en", Camera{})
 			wantHosts := []string{"nominatim.openstreetmap.org", "api.maptiler.com"}
 			source := "MapTiler"
 			if !useTiler {

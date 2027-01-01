@@ -36,8 +36,9 @@ func (a *nativeApp) runSearch(query string) {
 	pending := &searchState{query: q, cancel: cancel}
 	a.search.Set(pending)
 	post := a.updateFunc()
+	camera := a.camera.Peek()
 	go func() {
-		items, err := a.network.SearchPlace(ctx, q)
+		items, err := a.network.SearchPlaceNear(ctx, q, camera)
 		post(func() {
 			// An edit can arrive after the network reply but before UI delivery.
 			if ctx.Err() != nil || a.search.Peek() != pending {
@@ -98,7 +99,7 @@ func (a *nativeApp) buildResults(st *searchState) {
 	default:
 		if st.results[0].PostalCode != "" {
 			searchNotice(locales.PostalHint())
-		} else if maps.MissingStreetName(st.query, st.results) {
+		} else if maps.PartialMatch(st.query, st.results) {
 			searchNotice(locales.SearchPartial())
 		}
 		for _, it := range st.results {
